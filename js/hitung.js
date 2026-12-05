@@ -31,7 +31,7 @@ const Hitung = (() => {
   /** "A", "A dan B", "A, B, dan C" */
   const gabung = arr => arr.length <= 1 ? (arr[0] || '') : arr.length === 2 ? arr[0] + ' dan ' + arr[1] : arr.slice(0, -1).join(', ') + ', dan ' + arr[arr.length - 1];
 
-  /** v1.8.0 — identik dengan deskripsiOtomatis_ di server (jumlahTP 1–3 TP per kalimat). */
+  /** v1.8.0/v1.9.0 — identik dengan deskripsiOtomatis_ di server (jumlahTP 1–3 TP per kalimat). */
   function deskripsi(tpIsi, kktp, op) {
     if (!tpIsi.length) return { autoH: '', autoL: '' };
     const K = Math.max(1, Math.min(3, Math.round(Number(op.jumlahTP)) || 1));
@@ -45,19 +45,25 @@ const Hitung = (() => {
     const daftar = (arr, akhir) => { const d = arr.map(teks); if (akhir) d[d.length - 1] = kecil(arr[arr.length - 1].d); return gabung(d); };
     const kalP = n => { const p = predikat(n, pred); return p ? p.kalimat_awal : 'Menunjukkan penguasaan dalam'; };
     const bawah = naik.filter(t => kktp && t.n < kktp && t.n < tMax.n).slice(0, K);
-    let autoL = '';
+    let autoL = '', rendah = null;
     const dipakai = {};
     if (bawah.length) {
       autoL = titik((op.bimbingan || 'Perlu bimbingan dalam') + ' ' + daftar(bawah, true));
       bawah.forEach(t => { dipakai[t.id] = 1; });
     } else if (naik[0].n < tMax.n) {
-      autoL = titik(kalP(naik[0].n) + ' ' + daftar([naik[0]], true));
-      dipakai[naik[0].id] = 1;
+      rendah = naik[0];
+      dipakai[rendah.id] = 1;
     }
     const atas = [tMax];
     turun.slice(1).forEach(t => { if (atas.length < K && !dipakai[t.id] && (!kktp || t.n >= kktp)) atas.push(t); });
     const grup = [];
     atas.forEach(t => { const kal = kalP(t.n), g = grup[grup.length - 1]; if (g && g.kal === kal) g.d.push(t); else grup.push({ kal, d: [t] }); });
+    if (rendah) {
+      // v1.9.0: predikat sama dengan kelompok terakhir → digabung ke kalimat 1 (tanpa awalan berulang); 1 TP tetap seperti dulu
+      const kalR = kalP(rendah.n), gAkhir = grup[grup.length - 1];
+      if (K > 1 && gAkhir.kal === kalR) gAkhir.d.push(rendah);
+      else autoL = titik(kalR + ' ' + daftar([rendah], true));
+    }
     const bagian = grup.map((g, i) => (i === 0 && !awal ? g.kal : kecil(g.kal)) + ' ' + daftar(g.d, i === grup.length - 1));
     return { autoH: titik(awal + bagian.join(', serta ')), autoL };
   }

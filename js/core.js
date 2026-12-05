@@ -5,7 +5,7 @@
    ============================================================ */
 'use strict';
 
-const APP_VERSI = '1.8.0';
+const APP_VERSI = '1.9.0';
 
 /* ---------- Utilitas DOM & HTML aman ---------- */
 const $ = (s, el = document) => el.querySelector(s);
@@ -166,29 +166,43 @@ const LS = {
 
 /* ---------- State aplikasi ---------- */
 const S = {
-  token: null, user: null, boot: null, periodeId: null,
+  token: null, user: null, boot: null, periodeId: null, bersama: false,
   ctx: LS.get('rk:ctx', {}),
   simpanCtx() { LS.set('rk:ctx', this.ctx); },
   get pengaturan() { return (this.boot && this.boot.pengaturan) || {}; },
   peran(p) { return !!(this.user && this.user.peran && this.user.peran.includes(p)); },
   get isOrtu() { return this.peran('ortu'); }
 };
+/* v1.9.0: sesi "komputer bersama" disimpan di sessionStorage (hilang saat browser ditutup) */
+const SS = {
+  get(k) { try { return JSON.parse(sessionStorage.getItem(k) || 'null'); } catch (e) { return null; } },
+  set(k, v) { try { sessionStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
+  del(k) { try { sessionStorage.removeItem(k); } catch (e) {} }
+};
+/** Tanpa sesi: buang salinan data (cache baca & boot) yang mungkin tertinggal dari pengguna sebelumnya. Antrean simpan tidak dibuang. */
+function bersihkanSisaSesi() {
+  try { Object.keys(localStorage).filter(k => k.startsWith('rk:c:') || k.startsWith('rk:boot:')).forEach(k => localStorage.removeItem(k)); } catch (e) {}
+}
 (function muatSesi() {
-  const s = LS.get('rk:sesi');
+  let s = SS.get('rk:sesi');
+  if (s && s.token) S.bersama = true; else s = LS.get('rk:sesi');
   if (s && s.token) { S.token = s.token; S.user = s.user; }
+  else bersihkanSisaSesi();
   if (S.user && !S.isOrtu) {
     S.boot = LS.get('rk:boot:' + S.user.id);
     S.periodeId = LS.get('rk:periode:' + S.user.id) || (S.boot && S.boot.periodeAktif);
   }
 })();
-function simpanSesi(token, user) {
-  S.token = token; S.user = user;
-  LS.set('rk:sesi', { token, user });
+function simpanSesi(token, user, bersama = S.bersama) {
+  S.token = token; S.user = user; S.bersama = !!bersama;
+  if (S.bersama) { SS.set('rk:sesi', { token, user }); LS.del('rk:sesi'); }
+  else { LS.set('rk:sesi', { token, user }); SS.del('rk:sesi'); }
+  if (typeof Aktivitas !== 'undefined') Aktivitas.sentuh();
 }
 function keluar(pesan) {
   const uid = S.user && S.user.id;
-  S.token = null; S.user = null; S.boot = null;
-  LS.del('rk:sesi');
+  S.token = null; S.user = null; S.boot = null; S.bersama = false;
+  LS.del('rk:sesi'); SS.del('rk:sesi');
   if (uid) LS.del('rk:boot:' + uid);
   Object.keys(localStorage).filter(k => k.startsWith('rk:c:')).forEach(k => LS.del(k));
   Laci.tutup(false);
@@ -488,6 +502,7 @@ function toast(msg, type = 'info', judul = '') {
     el.addEventListener('mouseenter', jeda); el.addEventListener('focusin', jeda);
     el.addEventListener('mouseleave', lanjut); el.addEventListener('focusout', () => setTimeout(lanjut, 0));
   }
+  return el;
 }
 
 /* ---------- Laci menu di HP (modern-web-guidance: navigation drawer, varian laci+sidebar) ----------
@@ -967,5 +982,52 @@ const Lazy = (() => {
       document.head.appendChild(s);
     });
     return cache[src];
+  };
+})();
+
+/* ---------- v1.9.0: keluar otomatis di komputer bersama ----------
+   Sesi yang ditandai "Ini komputer bersama" berakhir setelah 30 menit tanpa sentuhan/ketikan
+   (dihitung dari semua tab aplikasi), dan saat browser ditutup (sessionStorage).
+   Perubahan yang belum terkirim tetap di antrean perangkat dan dikirim saat guru yang sama masuk lagi. */
+const Aktivitas = (() => {
+  const BATAS = 30 * 60 * 1000, PERINGATAN = 60 * 1000;
+  let terakhir = Date.now(), diperingatkan = false, tulisLS = 0, elPeringatan = null;
+  function tutupPeringatan() {
+    const x = elPeringatan && elPeringatan.isConnected && elPeringatan.querySelector('.toast-x');
+    if (x) x.click();
+    elPeringatan = null;
+  }
+  function sentuh() {
+    terakhir = Date.now();
+    diperingatkan = false;
+    if (elPeringatan) tutupPeringatan();
+    if (terakhir - tulisLS > 15000) { tulisLS = terakhir; LS.set('rk:aktif', terakhir); }
+  }
+  function cek() {
+    if (!S.token || !S.bersama) return;
+    const idle = Date.now() - Math.max(terakhir, Number(LS.get('rk:aktif', 0)) || 0);
+    if (idle >= BATAS) { tutupPeringatan(); keluar('Anda keluar otomatis karena 30 menit tidak ada aktivitas di komputer bersama.'); }
+    else if (idle >= BATAS - PERINGATAN && !diperingatkan) {
+      diperingatkan = true;
+      elPeringatan = toast('Tidak ada aktivitas. Anda akan keluar otomatis dalam 1 menit. Sentuh layar atau tekan tombol apa saja untuk tetap masuk.', 'warn', 'Komputer bersama');
+    }
+  }
+  ['pointerdown', 'keydown', 'wheel', 'touchstart', 'input'].forEach(ev => window.addEventListener(ev, sentuh, { passive: true, capture: true }));
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') cek(); });
+  setInterval(cek, 15000);
+  return { sentuh, cek };
+})();
+
+/* ---------- v1.9.0: laporkan galat JavaScript ke server (diringkas di laporan galat harian operator) ---------- */
+const LaporGalat = (() => {
+  const sudah = new Set();
+  let n = 0;
+  const abaikan = /^(Script error\.?|ResizeObserver loop|AbortError|Load failed|The operation was aborted)/i;
+  return function lapor(pesan, lokasi = '', stack = '') {
+    pesan = String(pesan || '').slice(0, 300);
+    if (!S.token || !pesan || abaikan.test(pesan) || n >= 5 || sudah.has(pesan)) return;
+    sudah.add(pesan); n++;
+    API.call('laporGalat', { pesan, lokasi, stack: String(stack || '').slice(0, 1500), rute: (location.hash || '').split('?')[0].slice(0, 80),
+      versi: APP_VERSI, ua: navigator.userAgent }, { silent: true }).catch(() => {});
   };
 })();

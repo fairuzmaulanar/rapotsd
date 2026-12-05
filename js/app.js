@@ -80,6 +80,12 @@ const Pasang = (() => {
 window.addEventListener('unhandledrejection', e => {
   const m = e.reason && e.reason.message;
   if (m && !/AbortError|Load failed/.test(m)) toast(m, 'err');
+  // galat dari server sudah punya kode (dan sudah tercatat di server); yang tanpa kode = galat JavaScript
+  if (m && !e.reason.code) LaporGalat(m, '', e.reason.stack);
+});
+window.addEventListener('error', e => {
+  if (!e.message) return;
+  LaporGalat(e.message, String(e.filename || '').split('/').pop() + ':' + (e.lineno || 0) + ':' + (e.colno || 0), e.error && e.error.stack);
 });
 
 /* ---------- Anti clickjacking ----------

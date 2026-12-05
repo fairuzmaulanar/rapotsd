@@ -44,7 +44,10 @@ route('/sekolah', {
             <div class="field span2"><label>Alamat aplikasi (tautan di pesan)</label><div class="row"><input class="input grow" name="url_aplikasi" value="${s.url_aplikasi || ''}" placeholder="https://…github.io/…/">
               <button class="btn ghost" type="button" data-url-ini>Pakai alamat ini</button></div></div></div>
           <p class="xs muted" style="margin:0">Email & WhatsApp dikirim ke data di menu Pengguna & Peran. Email berakhiran @sekolah.id dan @demo.sch.id dilewati.</p>
-          <div><button class="btn ghost sm" type="button" data-uji-notif>${ic('send', 'sm')}Kirim email uji ke saya</button></div></div></form>
+          <div><button class="btn ghost sm" type="button" data-uji-notif>${ic('send', 'sm')}Kirim email uji ke saya</button></div>
+          <div class="field"><label for="email-galat">Email laporan galat harian</label><input class="input" id="email-galat" name="email_laporan_galat" value="${s.email_laporan_galat || ''}" placeholder="nama@gmail.com (kosong = email operator)">
+            <span class="xs muted">Tiap pagi ±06.00 dikirim ringkasan galat 24 jam terakhir, hanya bila ada galat. Paling banyak 3 alamat, pisahkan dengan koma. Pemicunya dipasang lewat fungsi <code>pasangPemicuRutin</code>.</span></div>
+          <div><button class="btn ghost sm" type="button" data-lapor-galat>${ic('bug_report', 'sm')}Kirim laporan galat sekarang</button></div></div></form>
       <form class="card" data-demo-f><div class="card-h"><h3>${ic('science')}Mode demo</h3><button class="btn sm primary" type="submit">${ic('save', 'sm')}Simpan</button></div>
         <div class="pad col gap-12"><p class="small muted" style="margin:0">Menampilkan tombol <b>masuk satu klik</b> (kepala sekolah, wali kelas, guru mapel, wali murid) di halaman masuk — hanya untuk akun contoh berakhiran <b>@demo.sch.id</b>. Peran operator tidak pernah tersedia lewat mode demo.</p>
           <div class="field"><label for="mode-demo">Status</label><select class="select" id="mode-demo" name="mode_demo"><option value="tidak">Nonaktif</option><option value="ya" ${s.mode_demo === 'ya' ? raw('selected') : ''}>Aktif — tampilkan tombol demo</option></select></div>
@@ -92,6 +95,15 @@ route('/sekolah', {
           if (h && h.email) toast('Email uji terkirim ke ' + (S.user.email || 'email Anda') + '. Periksa kotak masuk/spam.', 'ok');
           else toast('Tidak ada email terkirim. Pastikan notifikasi email aktif dan email akun Anda adalah alamat asli (bukan @sekolah.id).', 'warn');
         } catch (ex) { toast(ex.message, 'err', 'Uji notifikasi gagal'); } finally { un.classList.remove('busy'); }
+      }
+      const lg = e.target.closest('[data-lapor-galat]');
+      if (lg) {
+        lg.classList.add('busy');
+        try {
+          const h = await API.call('laporanGalat', {});
+          if (h.terkirim) toast('Laporan dikirim ke ' + h.penerima.join(', ') + ' (' + h.galat + ' galat dalam 24 jam). Simpan dulu bila baru mengubah alamatnya.', 'ok');
+          else toast(h.pesan || 'Laporan tidak terkirim.', 'warn');
+        } catch (ex) { toast(ex.message, 'err', 'Laporan galat gagal'); } finally { lg.classList.remove('busy'); }
       }
       const cd = e.target.closest('[data-cadangan]');
       if (cd) {

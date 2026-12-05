@@ -63,7 +63,9 @@ async function masukDemo(k, btn) {
   $$('[data-demo]').forEach(b => { b.disabled = true; });
   try {
     const r = await API.call('loginDemo', { k });
-    simpanSesi(r.token, r.user);
+    const cb = $('[data-bersama]');
+    if (cb) LS.set('rk:perangkat-bersama', cb.checked);
+    simpanSesi(r.token, r.user, k !== 'ortu' && !!(cb && cb.checked));
     if (k === 'ortu') return go('/portal');
     S.periodeId = LS.get('rk:periode:' + r.user.id);
     if (r.boot) terapkanBoot(r.boot); else await muatBoot(true);
@@ -155,6 +157,8 @@ route('/masuk', {
         <div class="field"><label for="pw">Kata sandi</label><div class="row"><input class="input" id="pw" name="password" type="password" autocomplete="current-password" required maxlength="200"
           spellcheck="false" autocapitalize="none" enterkeyhint="go" aria-invalid="false">
           <button class="btn icon ghost" type="button" data-lihat aria-label="Tampilkan kata sandi" aria-controls="pw">${ic('visibility', 'sm')}</button></div></div>
+        <div class="col gap-4"><label class="check small"><input type="checkbox" data-bersama ${LS.get('rk:perangkat-bersama') ? raw('checked') : ''}>Ini komputer bersama (lab, ruang guru)</label>
+          <span class="xs muted">Anda keluar otomatis setelah 30 menit tidak digunakan atau saat browser ditutup.</span></div>
         <div class="errmsg err-t small" data-err id="err-masuk"></div>
         <button class="btn primary lg" type="submit">${ic('login', 'sm')}Masuk</button>
         <div class="col gap-8 small muted"><span>Lupa kata sandi? Operator sekolah dapat meresetnya.</span>
@@ -177,7 +181,9 @@ route('/masuk', {
       const lambat = setTimeout(() => toast('Menghubungkan ke server sekolah… pertama kali bisa sampai 10 detik.', 'info'), 3000);
       try {
         const r = await API.call('login', { email: d.email.trim(), password: d.password });
-        simpanSesi(r.token, r.user);
+        const bersama = !!($('[data-bersama]', f) || {}).checked;
+        LS.set('rk:perangkat-bersama', bersama);
+        simpanSesi(r.token, r.user, bersama);
         S.periodeId = LS.get('rk:periode:' + r.user.id);
         if (r.boot) terapkanBoot(r.boot); else await muatBoot(true);
         Simpan.pulihkan();
