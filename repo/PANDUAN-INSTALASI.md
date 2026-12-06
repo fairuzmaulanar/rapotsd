@@ -1,0 +1,357 @@
+# Panduan Instalasi RaporKilat SD
+
+Aplikasi rapor digital SD Kurikulum Merdeka. Terdiri dari **dua bagian terpisah**:
+
+| Bagian | Isi | Dipasang di |
+|---|---|---|
+| **Backend** (server & database) | `Kode.gs` + `appsscript.json` | Google Apps Script + Google Sheets (akun Google sekolah) |
+| **Frontend** (tampilan aplikasi) | isi ZIP `raporkilat-frontend.zip` | GitHub Pages (gratis) |
+
+Urutan pemasangan: **Backend dulu** (untuk mendapatkan URL server), lalu **Frontend**.
+
+Waktu yang dibutuhkan: ±30–45 menit untuk pertama kali.
+
+---
+
+## BAGIAN A — Memasang backend (Google Apps Script)
+
+> Gunakan **akun Google milik sekolah** (bukan akun pribadi guru). Database rapor akan tersimpan di Google Drive akun ini.
+
+### A1. Buat proyek Apps Script
+1. Buka **https://script.google.com** → klik **Proyek baru** (New project).
+2. Klik judul "Proyek tanpa judul" di kiri atas → ganti menjadi `RaporKilat SD Backend`.
+3. Klik ikon roda gigi **Setelan Proyek** (Project Settings) di menu kiri → centang **"Tampilkan file manifes appsscript.json di editor"**.
+
+### A2. Tempel kode
+1. Kembali ke **Editor** (ikon `< >`).
+2. Klik file **`Kode.gs`** → hapus semua isinya → tempel seluruh isi file **`Kode.gs`** yang Anda terima.
+3. Klik file **`appsscript.json`** → hapus semua isinya → tempel isi file **`appsscript.json`** yang Anda terima.
+4. *(Opsional)* Di bagian atas `Kode.gs`, cari baris `var EMAIL_OPERATOR_AWAL = '';` dan isi email operator sekolah, misalnya `'operator@sdn1contoh.sch.id'`. Jika dikosongkan, akun operator pertama memakai email `operator@sekolah.id`.
+5. Tekan **Ctrl+S** untuk menyimpan.
+
+### A3. Jalankan setup (sekali saja)
+1. Di bilah atas editor, pilih fungsi **`setupAppEnvironment`** → klik **Jalankan** (Run).
+2. Muncul permintaan izin → **Tinjau izin** → pilih akun sekolah → jika muncul "Google belum memverifikasi aplikasi ini", klik **Lanjutan** → **Buka RaporKilat SD Backend (tidak aman)** → **Izinkan**.
+   *Aplikasi hanya meminta izin mengelola Google Spreadsheet — tidak meminta akses Gmail atau Drive lain.*
+3. Buka **Log eksekusi** di bagian bawah. **Catat dua hal ini sekarang** (hanya tampil sekali):
+   - 🔐 **AKSES DARURAT** — `email: darurat | sandi: ...` → simpan di tempat aman (untuk keadaan darurat bila operator lupa sandi).
+   - 👤 **AKUN OPERATOR PERTAMA** — `email: ... | sandi: ...` → dipakai untuk masuk pertama kali.
+4. Log juga menampilkan alamat spreadsheet **"🗃️ Database — RaporKilat SD"** yang dibuat otomatis di Google Drive.
+
+> **Setup aman diulang.** Menjalankan `setupAppEnvironment` lagi tidak menghapus data dan tidak mengganti sandi.
+
+### A4. (Opsional) Isi data demo untuk mencoba
+Jalankan fungsi **`isiDataDemo`**. Log akan menampilkan sandi akun demo (`kepsek@demo.sch.id`, `wali4@demo.sch.id`, `wali5@demo.sch.id`, `pjok@demo.sch.id`, `pai@demo.sch.id`).
+Untuk pemakaian sungguhan, sebaiknya **buat proyek Apps Script terpisah** tanpa data demo, atau nonaktifkan akun demo di menu *Pengguna & Peran*.
+
+### A5. Deploy sebagai Web App
+1. Klik tombol biru **Terapkan** (Deploy) → **Deployment baru** (New deployment).
+2. Klik ikon roda gigi di samping "Pilih jenis" → pilih **Aplikasi web** (Web app).
+3. Isi:
+   - **Deskripsi**: `Versi 1`
+   - **Jalankan sebagai** (Execute as): **Saya** (email Anda)
+   - **Yang memiliki akses** (Who has access): **Siapa saja** (Anyone)
+4. Klik **Terapkan** → salin **URL aplikasi web** yang berakhiran **`/exec`**.
+
+**Uji URL:** buka `URL-ANDA/exec?action=ping` di browser. Harus tampil teks seperti
+`{"success":true,"data":{"pong":true,...}}`. Jika muncul halaman login Google, ulangi A5 dan pastikan aksesnya **Siapa saja**.
+
+> "Siapa saja" aman: setiap permintaan data tetap wajib membawa token sesi yang ditandatangani server. Tanpa login, server hanya melayani proses masuk, `ping`, verifikasi QR, dan nama sekolah.
+
+---
+
+## BAGIAN B — Memasang frontend di GitHub Pages
+
+### B1. Siapkan folder
+1. Unduh **`raporkilat-frontend.zip`** → klik kanan → **Extract All / Ekstrak Semua**.
+2. Hasilnya folder **`raporkilat-frontend`**. Buka folder itu — Anda **harus langsung melihat** `index.html`, folder `css`, `js`, `icons`, serta `manifest.json` dan `sw.js`.
+
+```
+raporkilat-frontend\      ← INI folder proyek (tempat git init)
+├── index.html
+├── manifest.json
+├── sw.js
+├── README.md
+├── PANDUAN-INSTALASI.md
+├── css\app.css
+├── icons\ (3 ikon)
+└── js\ (config.js, core.js, … , vendor\)
+```
+
+> ⚠️ Jika setelah dibuka yang terlihat justru **satu folder lagi** bernama `raporkilat-frontend`, masuklah ke folder dalam itu. Folder yang benar adalah folder yang **langsung berisi `index.html`**.
+
+### B2. Isi alamat server
+Buka **`js/config.js`** dengan Notepad → ganti teks `https://script.google.com/macros/s/GANTI_DENGAN_ID_DEPLOYMENT_ANDA/exec` dengan URL `/exec` dari langkah A5 → simpan.
+
+```js
+window.CONFIG = {
+  GAS_URL: 'https://script.google.com/macros/s/AKfycb.../exec'
+};
+```
+File ini **hanya** boleh berisi URL tersebut — jangan menaruh sandi, token, atau API key apa pun.
+
+### B3. Install Git & buat akun GitHub (sekali seumur komputer)
+1. Windows: unduh **https://git-scm.com/download/win** → instal dengan pilihan bawaan. Mac: buka Terminal → ketik `git --version`.
+2. Daftar di **https://github.com** (username akan menjadi bagian alamat situs: `username.github.io`).
+3. Buka **PowerShell** (Windows) atau **Terminal** (Mac), lalu jalankan:
+```bash
+git config --global user.name "Nama Anda"
+git config --global user.email "email-akun-github@contoh.com"
+```
+
+### B4. Buat repository
+Di github.com: tombol **+** → **New repository** → nama misalnya `rapor-sdn1` → pilih **Public** → **jangan** centang README/.gitignore/license → **Create repository**. Biarkan halaman itu terbuka.
+
+### B5. Kirim (push) folder ke GitHub
+1. Buka folder **`raporkilat-frontend`** di File Explorer → klik address bar → ketik `powershell` → Enter. PowerShell terbuka tepat di folder itu.
+2. **Periksa dulu** dengan perintah:
+```powershell
+dir
+```
+   Baris yang muncul **wajib** memuat `index.html`. Jika yang muncul hanya satu folder, masuk dulu: `cd raporkilat-frontend`, lalu `dir` lagi.
+3. Jalankan **satu per satu**:
+```bash
+git init
+git add .
+git commit -m "Upload pertama RaporKilat"
+git branch -M main
+git remote add origin https://github.com/USERNAME/rapor-sdn1.git
+git push -u origin main
+```
+   (Ganti `USERNAME` dan `rapor-sdn1` sesuai milik Anda. Perhatikan **titik** di `git add .`)
+4. Saat diminta **Password**, GitHub **tidak menerima sandi akun** — gunakan **Personal Access Token**:
+   buka **https://github.com/settings/tokens** → *Generate new token (classic)* → centang **repo** → *Generate* → salin token `ghp_...` → tempel sebagai password.
+   Saat menempel, **layar memang tidak menampilkan apa-apa** — itu normal, langsung tekan Enter.
+5. Berhasil bila muncul `Writing objects: 100%` dan `* [new branch] main -> main`.
+
+> Jangan memakai "Add file → Upload files" di web GitHub — cara itu merusak struktur folder `css/` dan `js/`.
+
+### B6. Aktifkan GitHub Pages
+Repository → **Settings** → **Pages** → *Source*: **Deploy from a branch** → *Branch*: **main** / **(root)** → **Save**. Centang **Enforce HTTPS**.
+Tunggu 1–2 menit → muncul `Your site is live at https://USERNAME.github.io/rapor-sdn1/`.
+
+### B7. Buka dan pasang aplikasi
+- Buka alamat situs → klik **Masuk Guru / Staf** → masuk dengan akun operator dari langkah A3.
+- Di HP (Chrome/Edge), muncul tombol **Pasang aplikasi** di pojok kiri bawah, atau menu ⋮ → **Tambahkan ke Layar Utama**.
+
+---
+
+## BAGIAN C — Langkah pertama memakai aplikasi
+
+| Urutan | Siapa | Menu | Yang dilakukan |
+|---|---|---|---|
+| 1 | Operator | **Profil, Periode & Predikat** | Lengkapi profil & kop sekolah, nama/NIP kepala sekolah. Periksa periode aktif dan isi **tanggal rapor**. |
+| 2 | Operator | **Pengguna & Peran** | Tambah akun guru & kepala sekolah. Sandi awal tampil sekali — bagikan ke yang bersangkutan. |
+| 3 | Operator | **Data Siswa** | Unduh *Template impor* → isi → *Impor Excel* (bisa juga dari ekspor Dapodik). Impor aman diulang, tidak membuat data ganda. |
+| 4 | Operator | **Rombel & Pengampu** | Buat rombel, pilih wali kelas, isi anggota, atur guru pengampu, KKTP, bobot. |
+| 5 | Guru | **Lingkup Materi & TP** | Tulis lingkup materi (LM) dan tujuan pembelajaran (TP) — bisa tempel dari Word/Excel. |
+| 6 | Guru | **Grid Nilai TP & LM**, **Nilai Sumatif** | Isi nilai seperti di Excel (panah/Enter/Tab, Ctrl+V). Tersimpan otomatis. |
+| 7 | Wali kelas | **Absensi, Ekskul & Catatan**, **Kokurikuler 8 Dimensi** | Lengkapi data non-akademik dan penilaian kokurikuler. |
+| 8 | Wali kelas | **Leger & Rapor** → *Status & pengajuan* | Periksa leger & pratinjau, lalu **Ajukan ke Kepala Sekolah**. |
+| 9 | Kepala sekolah | **Review & Persetujuan** | Tinjau, uji petik rapor, lalu **Setujui** (konfirmasi sandi) atau **Kembalikan** dengan catatan. |
+| 10 | Operator | **Status & Kunci Rapor** | Kunci rapor yang sudah disetujui. |
+| 11 | Wali kelas | **Leger & Rapor** → *Pratinjau & cetak* | Cetak sekelas → di dialog cetak pilih **Simpan sebagai PDF** (A4 atau F4). |
+| 12 | Operator | **Data Siswa** → *Buat PIN orang tua* | Cetak kartu PIN. Orang tua masuk ke **Portal Orang Tua** dengan NISN + PIN. |
+
+**Pindah dari file rapor Excel lama:** unggah file `.xlsm`/`.xlsx` ke Google Drive akun yang sama → *Buka dengan Google Spreadsheet* → salin URL-nya → menu **Migrasi dari Excel/Sheets** → *Pindai* → *Simulasi* → *Jalankan*. File lama hanya dibaca, tidak diubah.
+
+---
+
+## BAGIAN D — Memperbarui aplikasi
+
+**Backend** (setelah mengganti isi `Kode.gs`):
+**Terapkan → Kelola deployment → ikon pensil (Edit) → Versi: Versi baru → Terapkan.**
+URL `/exec` tetap sama, jadi `config.js` tidak perlu diubah. *Jangan* membuat "Deployment baru" untuk pembaruan — itu menghasilkan URL berbeda.
+
+**Frontend** (dari folder `raporkilat-frontend`):
+Jika Anda mengubah file di `js/`, jalankan dulu `node build.js` (perlu Node.js dari nodejs.org) agar `js/app.min.js` ikut diperbarui.
+```bash
+git add .
+git commit -m "Pembaruan"
+git push
+```
+Jika Anda mengubah berkas di `js/` atau `css/`, naikkan juga nomor `VERSI` di baris atas `sw.js` (mis. `raporkilat-v1.0.1`) agar pengguna mendapat notifikasi **"Versi baru tersedia"**. Bila tampilan masih versi lama, tekan **Ctrl+Shift+R**.
+
+---
+
+## BAGIAN E — Keamanan & perawatan
+
+- **Semua rahasia hanya di Script Properties** (Setelan Proyek → Properti skrip): `SESSION_SECRET`, hash sandi `PW_*`, PIN orang tua `PW_ortu_*`, status cabut-sesi `REV_*`. Tidak ada sandi atau token di kode, di spreadsheet, maupun di GitHub.
+- Sandi disimpan sebagai *hash* bergaram (300 iterasi HMAC-SHA256). Setelah 5 kali salah, akun dikunci 15 menit.
+- **Jangan berikan akses edit proyek Apps Script** ke orang lain selain admin TI sekolah. Spreadsheet database jangan dibagikan publik.
+- Fungsi perawatan (jalankan dari editor Apps Script):
+
+| Fungsi | Kegunaan |
+|---|---|
+| `cekKonfigurasi` | Memeriksa kelengkapan konfigurasi (rahasia ditampilkan tersamar). |
+| `resetAksesDarurat` | Membuat sandi akses darurat baru (tampil sekali di log). |
+| `rotasiSecretSesi` | Mengakhiri **semua** sesi login (semua pengguna harus masuk ulang). |
+| `bersihkanCache` | Memaksa data dibaca ulang dari spreadsheet (mis. setelah mengedit sheet secara manual). |
+
+- **Cadangan:** buka spreadsheet database → *File → Buat salinan* setiap akhir semester.
+- Hindari mengedit sheet database secara manual. Jika terpaksa, jalankan `bersihkanCache` sesudahnya.
+
+---
+
+## BAGIAN F — Mengatasi masalah
+
+| Gejala | Penyebab | Solusi |
+|---|---|---|
+| "URL server belum diisi" | `js/config.js` belum diubah | Isi `GAS_URL` (B2), lalu `git add . / commit / push`. |
+| "Server mengembalikan respons tidak valid" | Web App tidak berakses *Siapa saja* | Kelola deployment → Edit → *Yang memiliki akses: Siapa saja*. |
+| Situs GitHub 404 | `git init` dijalankan di folder yang salah | Pastikan `dir` menampilkan `index.html`, lalu push ulang dari folder itu (`git push -u origin main --force`). |
+| Tampilan polos tanpa warna | Struktur folder rusak (upload via web) | Push ulang lewat terminal dari folder `raporkilat-frontend`. |
+| Ikon tampil sebagai tulisan (mis. "dashboard") | Font ikon belum termuat (internet lambat) | Muat ulang halaman; setelah sekali termuat, ikon tersimpan di perangkat. |
+| Perubahan di backend tidak berlaku | Belum membuat versi deployment baru | Kelola deployment → Edit → **Versi baru**. |
+| "Server sedang sibuk" | Banyak guru menyimpan bersamaan | Tunggu beberapa detik — perubahan tetap di antrean dan dikirim ulang otomatis. |
+| Lupa sandi operator | — | Masuk dengan akun **darurat** → *Pengguna & Peran* → reset sandi operator. Jika sandi darurat juga hilang, jalankan `resetAksesDarurat`. |
+
+---
+
+## Batasan yang perlu diketahui
+
+- **Persetujuan & kode QR di aplikasi ini bukan Tanda Tangan Elektronik tersertifikasi (BSrE/PSrE).** Kode QR membuktikan rapor tercatat dan disetujui di sistem sekolah. Rapor kertas tetap ditandatangani basah dan dicap sesuai ketentuan.
+- PDF dibuat lewat dialog cetak browser (*Simpan sebagai PDF*), sehingga hasilnya sama persis dengan cetakan kertas.
+- Kuota Google Apps Script akun gratis cukup untuk satu sekolah SD (puluhan guru mengisi bersamaan). Satu proyek untuk satu sekolah.
+
+---
+
+## BAGIAN G — Notifikasi, WhatsApp, cadangan, dan PDF (versi 1.4)
+
+### G1. Setelah memperbarui ke versi 1.4 (sekali saja)
+1. Ganti isi **`Kode.gs`** dan **`appsscript.json`** di editor Apps Script. File `appsscript.json` sekarang meminta izin tambahan **mengirim email**.
+2. Jalankan fungsi **`setupAppEnvironment`**. Fungsi ini menambahkan kolom baru (`telp` di Pengguna, `tgl_mutasi` & `ket_mutasi` di Siswa) dan pengaturan notifikasi. Saat diminta izin **"Kirim email atas nama Anda"**, pilih **Izinkan**. Data lama tidak berubah.
+3. **Terapkan → Kelola deployment → Edit → Versi baru → Terapkan.**
+4. Masuk sebagai operator → **Profil, Periode & Predikat** → kartu **Notifikasi rapor** → klik **Pakai alamat ini** → **Simpan** → **Kirim email uji ke saya**. Email akun operator harus alamat asli; alamat berakhiran `@sekolah.id` dan `@demo.sch.id` sengaja dilewati.
+5. Pastikan setiap guru dan kepala sekolah memakai email asli di menu **Pengguna & Peran**, karena notifikasi dikirim ke email itu.
+
+Email dikirim dari akun Google pemilik Apps Script. Kuota harian: ±100 penerima untuk akun Gmail biasa, ±1.500 untuk Google Workspace.
+
+### G2. (Opsional) Notifikasi WhatsApp lewat Fonnte
+1. Daftar di **fonnte.com**, hubungkan nomor WhatsApp sekolah, lalu salin **token** perangkat.
+2. Di editor Apps Script: **Setelan Proyek → Properti skrip → Tambahkan properti skrip**. Isi nama `FONNTE_TOKEN` dan nilai token tersebut, lalu Simpan. **Jangan** menaruh token di kode, spreadsheet, atau GitHub.
+3. Di `appsscript.json`, tambahkan baris `"https://www.googleapis.com/auth/script.external_request"` ke dalam daftar `oauthScopes` (pisahkan dengan koma). Jalankan `setupAppEnvironment` lagi, izinkan **"Terhubung ke layanan eksternal"**, lalu buat **Versi baru** deployment.
+4. Di aplikasi: kartu **Notifikasi rapor** → WhatsApp: **Aktif** → Simpan. Isi **No. WhatsApp** tiap pengguna di menu **Pengguna & Peran**.
+
+### G3. Cadangan data
+- Menu **Profil, Periode & Predikat** → kartu **Cadangan data**:
+  - **Buat salinan di Google Drive**: salinan lengkap database di Drive pemilik Apps Script.
+  - **Unduh cadangan (.json)**: arsip untuk disimpan di laptop.
+- Cadangan otomatis mingguan: editor → **Pemicu → Tambahkan pemicu → `cadanganOtomatis` → Berbasis waktu → Pengatur waktu minggu**.
+- Memulihkan dari salinan Drive: buka **Setelan Proyek → Properti skrip**, ganti nilai `SPREADSHEET_ID` dengan ID spreadsheet salinan, lalu jalankan `bersihkanCache`.
+
+### G4. PDF rapor tanpa dialog cetak
+- Wali kelas: **Leger & Rapor → Pratinjau & cetak** → **Unduh PDF** (satu siswa) atau **PDF per siswa (.zip)** (sekelas, ±1 detik per siswa).
+- Orang tua: tombol **Unduh PDF rapor** di portal. Bila perangkat tidak mendukung, aplikasi otomatis membuka dialog cetak.
+- Sejak v1.11.0 PDF berisi **teks** (bisa dicari dan disalin, ±10–20 KB per siswa). Bila pembuatan PDF teks gagal di perangkat tertentu, aplikasi otomatis memakai cara lama (gambar halaman). Logo dari situs lain hanya ikut tampil bila situs itu mengizinkan; logo yang disimpan di GitHub Pages yang sama selalu tampil.
+
+### G5. Mutasi siswa
+Menu **Data Siswa** → ubah siswa → **Status & mutasi**: Pindah sekolah, Keluar, atau Lulus, beserta tanggal dan keterangan. Siswa langsung keluar dari rombel tahun ajaran ini, sedangkan nilainya tetap tersimpan. Gunakan filter **Siswa mutasi** untuk melihat daftarnya.
+
+---
+
+## BAGIAN H — Pembaruan versi 1.5 (standar web modern)
+
+Pembaruan ini **hanya frontend** — `Kode.gs` dan spreadsheet **tidak perlu diubah**.
+
+1. Salin isi ZIP perbaikan ke folder `raporkilat-frontend` (timpa berkas lama). ZIP tidak berisi `js/config.js`, jadi alamat server Anda tetap.
+2. Unggah: `git add .` → `git commit -m "v1.5.0"` → `git push`.
+3. Buka aplikasi, tunggu notifikasi **"Versi baru tersedia"**, lalu muat ulang (atau **Ctrl+Shift+R**).
+
+Yang berubah bagi pengguna:
+- Jendela (ganti sandi, tambah siswa, konfirmasi, dll.) bisa ditutup dengan **Esc** atau tombol kembali di HP. Jendela tanpa isian juga bisa ditutup dengan mengetuk di luar kotak; jendela berisi isian **tidak** tertutup bila tersentuh di luar, supaya ketikan tidak hilang.
+- Pesan galat di pojok layar tetap tampil sampai ditutup (tombol ×).
+- Menu di HP: tombol × di bagian atas menu, Esc juga menutup.
+- Bila ukuran teks HP/komputer diperbesar di pengaturan, aplikasi ikut membesar tanpa terpotong.
+
+**Bila Anda mengubah kode sendiri:** aplikasi kini mewajibkan *Trusted Types*. Menulis `elemen.innerHTML = '...'` langsung akan ditolak browser (muncul galat di Console). Gunakan `` mount(elemen, html`...`) `` seperti kode yang sudah ada.
+
+---
+
+## BAGIAN I — Data contoh lengkap untuk demo (versi 1.5.1)
+
+Untuk presentasi atau pelatihan, aplikasi bisa diisi data contoh yang tampak nyata: 1 sekolah fiktif, kepala sekolah + 13 guru, 6 rombel (kelas 1A–6A), ±160 siswa, TP dan nilai semua mapel, absensi, ekskul, catatan wali, kokurikuler, rapor tengah semester yang sudah disetujui/dikunci, dan portal orang tua.
+
+1. Di editor Apps Script, pilih fungsi **`isiDataDummy`** di daftar fungsi → **Jalankan**. Tunggu ±2–3 menit.
+2. Buka **Log eksekusi**. Catat **sandi akun contoh** dan **NISN/PIN orang tua** — hanya tampil sekali.
+3. Bila log menulis *"Jalankan isiDataDummy SEKALI LAGI"*, jalankan lagi — proses dilanjutkan, data tidak dihapus ulang.
+
+**Perhatian:** semua data siswa, rombel, nilai, rapor, ekskul, dan audit yang ada **dihapus**. Sebelumnya dibuat salinan cadangan spreadsheet di Google Drive ("Cadangan sebelum data dummy — tanggal"). Akun operator Anda tidak dihapus. Akun contoh berakhiran `@demo.sch.id` dan tidak pernah dikirimi email.
+
+Akun contoh: `kepsek@demo.sch.id`, `wali.1a@demo.sch.id` … `wali.6a@demo.sch.id`, `pai.1@`, `pai.2@`, `pjok@`, `bing@`, `pak@`, `pakat@`, `pah@demo.sch.id` — semuanya memakai sandi dari log.
+
+Sebelum dipakai sungguhan, hapus data contoh: ganti profil sekolah, nonaktifkan/hapus akun `@demo.sch.id`, lalu impor siswa asli.
+
+### Mode demo — masuk satu klik (versi 1.5.2)
+
+Agar pengunjung bisa mencoba tanpa sandi, nyalakan **Mode demo**: masuk sebagai operator → **Profil, Periode & Predikat** → kartu **Mode demo** → **Aktif** → Simpan. (Atau jalankan `aktifkanModeDemo` di editor Apps Script.)
+
+Halaman masuk lalu menampilkan tombol **Kepala Sekolah, Wali Kelas, Guru Bahasa Inggris, Guru PAI, Guru PJOK**, dan di portal orang tua tombol **Wali Murid**. Pengamannya:
+- hanya akun contoh berakhiran `@demo.sch.id` yang bisa dibuka; peran **operator tidak pernah** tersedia lewat tombol demo;
+- akun demo tidak bisa mengganti kata sandi;
+- saat Mode demo dimatikan, tombol hilang dan semua sesi demo langsung berakhir.
+
+**Matikan Mode demo sebelum sekolah memakai data asli.**
+
+---
+
+## BAGIAN J — Keamanan (versi 1.6.0)
+
+Perlindungan yang sudah ada di aplikasi:
+- **Tebak sandi dicegah:** 5 kali salah → akun dikunci 15 menit; terkunci 3× sehari → 1 jam. Percobaan serentak tidak bisa melewati batas.
+- **Portal orang tua:** PIN baru 8 angka. Bila terdeteksi penebakan PIN massal (60 kali salah dalam 10 menit), portal orang tua ditutup 15 menit dan tercatat di Audit Log (`PORTAL_ORTU_DIKUNCI`).
+- **Sesi langsung berakhir** bila akun dinonaktifkan, perannya dicabut, atau sandinya diganti — termasuk bila diubah langsung di spreadsheet.
+- **Injeksi rumus:** teks yang diawali `=`, `+`, `-`, `@` disimpan sebagai teks biasa, tidak pernah menjadi rumus di Google Sheets.
+- **XSS:** semua teks di-escape, ditambah CSP dan Trusted Types.
+- **Clickjacking:** aplikasi menolak tampil di dalam iframe situs lain.
+- **Mode demo** mati sendiri begitu ada akun guru atau rombel asli.
+- **Migrasi** dari spreadsheet lama dikunci; pemilik akun Google menjalankan `izinkanMigrasi` di editor Apps Script (berlaku 2 jam).
+
+Yang HARUS dijaga pemilik akun (tidak bisa diatur dari kode):
+1. **Akun Google pemilik** Apps Script & spreadsheet: aktifkan **Verifikasi 2 Langkah**. Akun ini adalah kunci seluruh data.
+2. **Spreadsheet database:** Bagikan → *Akses umum* = **Dibatasi**. Jangan dibagikan ke siapa pun.
+3. **Proyek Apps Script:** jangan tambahkan editor lain. Siapa pun yang bisa mengedit skrip bisa membaca semua data.
+4. **Akun GitHub:** aktifkan 2FA. Repositori berisi tampilan dan salinan kode server tanpa rahasia; jangan pernah menaruh sandi atau token di sana.
+5. Bila curiga ada kebocoran: jalankan `rotasiSecretSesi` (semua orang keluar), reset sandi operator, buat ulang PIN orang tua.
+6. Ganti PIN orang tua lama (6 angka) dengan PIN baru 8 angka saat pembagian rapor berikutnya.
+
+## BAGIAN K — Penilaian (versi 1.10.0)
+
+Setelah memperbarui kode server, jalankan **`setupAppEnvironment`** sekali lagi di editor Apps Script. Fungsi ini menambah kolom baru
+(`Mapel.tingkat_kelas`, `BukuNilai.catatan`) dan pengaturan baru dengan nilai bawaan, tanpa mengubah data lama. KKA otomatis diatur untuk kelas 5–6.
+
+- **Remedial per TP.** Di Grid Nilai, tombol **Remedial** menampilkan sel yang nilai awalnya di bawah KKTP. Nilai awal tetap tersimpan.
+  Operator memilih aturannya di *Profil, Periode & Predikat → Aturan rapor*: nilai tertinggi dibatasi KKTP (bawaan), nilai tertinggi, atau rata-rata.
+  Remedial tidak pernah menurunkan nilai.
+- **Sumatif dan formatif.** Grid nilai hanya untuk asesmen sumatif. Umpan balik harian ditulis di **Catatan formatif** (panel kanan); catatan ini tidak masuk nilai atau rapor.
+- **Bobot nilai akhir.** Pilihan siap pakai, misalnya *Sumatif TP + SAS (1 : 0 : 1)*. Operator bisa menjadikannya bawaan dan menerapkannya ke semua mapel-kelas sekaligus; kelas yang rapor akhirnya sedang diajukan atau terkunci dilewati.
+- **Mapel per tingkat kelas.** Di *Mapel & Ekskul*, centang kelas tempat mapel diajarkan. Rombel baru hanya mendapat mapel yang sesuai tingkatnya.
+- **Label capaian kokurikuler** bisa disesuaikan dengan panduan dinas (4 label). Capaian yang sudah diisi ikut berganti sesuai urutan.
+- Pengaturan yang mengubah isi rapor (aturan remedial, label kokurikuler, deskripsi) terkunci selama ada rapor yang menunggu persetujuan. Rapor yang sudah disetujui tidak pernah berubah.
+
+**Uji otomatis.** Folder `uji/` dan `.github/workflows/uji.yml` membuat GitHub menjalankan ±90 uji backend dan uji tampilan setiap kali ada perubahan.
+Hasilnya terlihat di tab **Actions** repositori (✓ hijau = aman). Bila merah, buka jalannya lalu unduh *tangkapan-layar* untuk melihat bagian yang gagal.
+
+---
+
+## BAGIAN L — Administrasi & privasi (versi 1.11.0)
+
+Setelah memperbarui kode server, jalankan **`setupAppEnvironment`** sekali lagi (menambah kolom `sekolah_tujuan` dan `no_surat_pindah`
+di sheet Siswa, serta 3 pengaturan privasi), lalu **`pasangPemicuRutin`** (menambah pemicu bulanan `retensiBulanan`).
+
+- **Ekspor e-Rapor.** *Leger & Rapor → Leger nilai → Ekspor e-Rapor* membuat satu file .xlsx: data siswa, rekap nilai, satu sheet per mapel
+  (nilai akhir, predikat, capaian tertinggi & perlu bimbingan, TP tertinggi/terendah), ekstrakurikuler, ketidakhadiran, catatan wali kelas, dan kokurikuler.
+  Bila rapor sudah disetujui, isinya diambil dari rapor resmi. Cocokkan baris di e-Rapor berdasarkan **NISN**.
+- **PDF rapor berbasis teks.** Lebih kecil (±10–20 KB per siswa) dan teksnya bisa dicari. Rapor yang belum disetujui bertanda DRAF tipis.
+- **Buku induk** (operator & kepala sekolah): menu *Administrasi → Buku Induk*. Identitas siswa & orang tua, riwayat nilai rapor akhir semester
+  yang sudah disetujui (satu kolom per semester), dan data meninggalkan sekolah. Pratinjau, cetak, PDF satu siswa, atau PDF sekelas (.zip).
+  Pilihan *Siswa mutasi* menampilkan siswa yang pindah, keluar, atau lulus. Nomor HP orang tua tidak dicetak.
+- **Surat keterangan pindah/keluar.** *Data Siswa* → tombol dokumen di baris siswa berstatus pindah/keluar. Isi nomor surat dan sekolah tujuan
+  (ikut tersimpan), pilih tanggal, dan bisa melampirkan riwayat nilai.
+- **Privasi.** Halaman publik `#/privasi` menjelaskan data yang disimpan, tujuan, siapa yang bisa melihat, lama penyimpanan, hak orang tua,
+  dan kontak sekolah (UU No. 27 Tahun 2022). Tautannya ada di halaman depan dan halaman masuk orang tua. Orang tua juga melihat pemberitahuan singkat
+  sekali di portal.
+- **Retensi data kontak.** *Profil, Periode & Predikat → Privasi & retensi data*: nomor HP orang tua dan PIN portal milik siswa yang sudah
+  pindah/keluar/lulus lebih lama dari masa simpan (bawaan 12 bulan) bisa dihapus lewat tombol *Periksa*, atau otomatis tiap tanggal 2.
+  Identitas, nilai, dan rapor tidak pernah dihapus (arsip sekolah).
+
