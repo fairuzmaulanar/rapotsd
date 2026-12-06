@@ -1,4 +1,4 @@
-// Uji tampilan v1.12.0 di Chromium: semua halaman tiap peran di HP (375 px) & komputer (1366 px)
+// Uji tampilan v1.12.0–v1.13.0 di Chromium: semua halaman tiap peran di HP kecil (320 px), HP (375 px) & komputer (1366 px)
 // tidak boleh melebar ke samping (tanpa gulir samping), tabel daftar tampil sebagai kartu di HP,
 // petunjuk tombol keyboard disembunyikan di HP, dan tidak ada galat JavaScript.
 'use strict';
@@ -45,7 +45,7 @@ const server = http.createServer((req, res) => {
   const browser = await chromium.launch();
   const galat = [], lulus = [];
   const cek = (k, nama, info = '') => (k ? lulus : galat).push(nama + (k || !info ? '' : ': ' + info));
-  const UKURAN = { HP: { width: 375, height: 780, hp: true }, Komputer: { width: 1366, height: 800 } };
+  const UKURAN = { 'HP kecil': { width: 320, height: 700, hp: true }, HP: { width: 375, height: 780, hp: true }, Komputer: { width: 1366, height: 800 } };   // v1.13: + HP 320 px
   for (const [peran, cfg] of Object.entries(PERAN)) {
     for (const [nmUk, uk] of Object.entries(UKURAN)) {
       const ctx = await browser.newContext({ viewport: { width: uk.width, height: uk.height }, isMobile: !!uk.hp, hasTouch: !!uk.hp, serviceWorkers: 'block' });
@@ -68,8 +68,15 @@ const server = http.createServer((req, res) => {
           await page.screenshot({ path: path.join(OUT, 'audit-hp.png') });
         }
         if (uk.hp && r === '/nilai') {
-          cek(!(await page.isVisible('.pintasan')), 'HP: petunjuk tombol keyboard di Grid Nilai disembunyikan');
+          cek(!(await page.isVisible('.pintasan')), nmUk + ': petunjuk tombol keyboard di Grid Nilai disembunyikan');
+          const lebarNama = await page.$eval('.sheet td.stk.s1', td => td.getBoundingClientRect().width);
+          const kolomNilai = await page.$$eval('.sheet tbody tr:first-child td.cell', a => a.filter(td => td.getBoundingClientRect().right <= innerWidth).length);
+          cek(lebarNama <= 110 && kolomNilai >= 3, nmUk + ': kolom nama ramping, minimal 3 kolom nilai terlihat', `nama ${Math.round(lebarNama)} px, ${kolomNilai} kolom`);
           await page.screenshot({ path: path.join(OUT, 'nilai-hp.png') });
+        }
+        if (uk.hp && r === '/portal') {
+          const tab = await page.$$eval('[data-tab] button', a => a.every(b => b.getBoundingClientRect().right <= innerWidth));
+          cek(tab, nmUk + ': tab portal orang tua tidak keluar layar');
         }
         if (!uk.hp && r === '/nilai') cek(await page.isVisible('.actionbar .pintasan'), 'Komputer: petunjuk tombol keyboard tetap tampil');
         if (!uk.hp && r === '/audit' && peran === 'operator') {

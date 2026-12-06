@@ -586,7 +586,7 @@ route('/sumatif', {
           ${bn.bisaTulis && !bn.kunciSAS ? html`<button class="btn sm ghost" data-bobot>${ic('tune', 'sm')}Sesuaikan bobot & KKTP</button>` : ''}</div>
           <div class="rumus-grid mt-12">
             <div class="card pad" style="box-shadow:none;background:var(--surface-2)"><div class="lbl">Rumus NA</div><div class="mono small pri-t bold mt-8">NA = (Rerata TP × b_TP + Rerata LM × b_LM + SAS × b_AS) ÷ Σ bobot terisi</div></div>
-            ${[['bobot_tp', 'Bobot TP'], ['bobot_lm', 'Bobot LM'], ['bobot_as', 'Bobot SAS']].map(b => html`<div class="card pad center" style="box-shadow:none;background:var(--surface-2)"><div class="lbl">${b[1]}</div><div style="font-size:1.375rem;font-weight:700" class="mt-8">${bn.mr[b[0]]}</div><div class="xs muted">${persen(b[0])}%</div></div>`)}</div>
+            ${[['bobot_tp', 'Bobot TP'], ['bobot_lm', 'Bobot LM'], ['bobot_as', 'Bobot SAS']].map(b => html`<div class="card pad center bobot-k" style="box-shadow:none;background:var(--surface-2)"><div class="lbl">${b[1]}</div><div class="bobot-v"><b>${bn.mr[b[0]]}</b><span class="xs muted">${persen(b[0])}%</span></div></div>`)}</div>
           <p class="xs muted mt-8">Komponen yang belum diisi tidak dihitung (bobotnya ikut diabaikan). Nilai STS dipakai untuk rapor tengah semester bersama rerata TP.</p></div>
         <div class="split mt-12"><div class="card" style="overflow:hidden"><div class="toolbar" style="border-bottom:1px solid var(--line)">
           <span class="badge info pintasan">${ic('keyboard', 'sm')}Tempel kolom STS/SAS langsung dari Excel</span><span class="grow"></span>

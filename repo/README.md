@@ -7,7 +7,7 @@ alur ajukan → setujui → kunci, cetak rapor A4/F4 dengan QR verifikasi, porta
 - **Frontend**: HTML/CSS/JavaScript murni (tanpa build), dihosting di GitHub Pages, bisa dipasang sebagai aplikasi (PWA).
 - **Backend**: Google Apps Script sebagai REST API JSON + Google Sheets sebagai database. Salinan kodenya ada di folder `backend/` (dipasang di Apps Script, bukan dijalankan dari GitHub). Tidak ada rahasia di dalamnya.
 - **Administrasi** (sejak v1.11.0): PDF rapor berbasis teks, buku induk, surat keterangan pindah, ekspor nilai untuk e-Rapor, halaman privasi & retensi data kontak orang tua.
-- **Tampilan rapi di HP & komputer** (v1.12.0): tidak ada halaman yang melebar ke samping di HP, tabel daftar berubah jadi kartu di layar sempit, tombol panjang tidak terpotong.
+- **Tampilan rapi di HP & komputer** (v1.12.0–v1.13.0): tidak ada halaman yang melebar ke samping di HP, tabel daftar berubah jadi kartu di layar sempit, tombol panjang tidak terpotong, grid nilai menampilkan lebih banyak kolom nilai di HP, diuji sampai layar 320 px.
 - **Uji otomatis** (sejak v1.10.0): `uji/` + GitHub Actions (`.github/workflows/uji.yml`). Setiap perubahan yang diunggah diuji otomatis; hasilnya tanda ✓/✗ di samping commit.
 
 Panduan lengkap: **[PANDUAN-INSTALASI.md](PANDUAN-INSTALASI.md)**

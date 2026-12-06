@@ -608,3 +608,52 @@ p, li { text-wrap: pretty; }
   .pintasan { display: none !important; }
   .actionbar:has(> .pintasan) { justify-content: flex-end; }
 }
+
+/* ============================================================
+   v1.13.0 · Masukan uji di HP: grid nilai, rumus sumatif, portal orang tua, layar 320 px
+   ============================================================ */
+/* Kotak bobot: angka & persen sebaris */
+.bobot-v { display: flex; flex-direction: column; align-items: center; margin-top: 8px; }
+.bobot-v b { font-size: 1.375rem; font-weight: 700; line-height: 1.2; }
+/* Kartu KPI: ikon hilang bila kartu terlalu sempit, label panjang boleh patah */
+.kpi { container: kpi / inline-size; }
+.kpi .k-l { overflow-wrap: anywhere; }
+@container kpi (width < 11rem) { .kpi .k-ic { display: none; } .kpi .k-l { letter-spacing: .02em; } }
+/* Tombol pilihan (seg) tidak pernah lebih lebar dari layar */
+.seg { max-width: 100%; flex-wrap: wrap; }
+
+@media (max-width: 45em) {
+  /* Grid nilai & sumatif: kolom nama ramping agar kolom nilai terlihat */
+  .sheet { font-size: 0.75rem; }
+  .sheet th, .sheet td { padding: 0 4px; }
+  .sheet .stk.s0 { min-width: 28px; width: 28px; }
+  .sheet .stk.s1 { left: 28px; min-width: 92px; width: 92px; max-width: 104px; white-space: normal; line-height: 1.15; overflow-wrap: anywhere; font-size: 0.75rem; }
+  .sheet thead th.stk.s1 { white-space: normal; }
+  .sheet td.cell { min-width: 46px; width: 48px; }
+  .sheet th .tpd { max-width: 56px; }
+  .sheet thead tr:nth-child(1) th { white-space: normal; line-height: 1.15; }
+  .sheet-wrap { max-height: calc(100dvh - 150px); min-height: 240px; }
+  /* Rumus & bobot: memanjang ke samping, ringkas */
+  .rumus-grid { gap: 6px; }
+  .rumus-grid > :first-child { padding: 8px 10px; }
+  .rumus-grid > :first-child .mono { font-size: 0.75rem; margin-top: 4px; }
+  .rumus-grid .bobot-k { padding: 6px 4px; }
+  .rumus-grid .bobot-k .lbl { font-size: 0.6875rem; letter-spacing: .02em; }
+  .bobot-v { flex-direction: row; justify-content: center; align-items: baseline; gap: 6px; margin-top: 2px; }
+  .bobot-v b { font-size: 1.125rem; }
+  /* Portal orang tua: 4 tab jadi 2 × 2 */
+  .seg.tab-ortu { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
+  .seg.tab-ortu button { min-height: 40px; white-space: normal; line-height: 1.2; }
+  /* Kartu persetujuan: wali kelas & NIP satu baris penuh */
+  .kartu-hp td[data-label="Wali kelas"] { grid-column: 1 / -1; }
+  .kpis { gap: 8px; }
+  .kpi { padding: 12px; }
+}
+@media (max-width: 22.5em) {   /* HP kecil (≤ 360 px) */
+  .main { padding-left: 10px; padding-right: 10px; }
+  .actionbar { margin-left: -10px; margin-right: -10px; }
+  .card.pad, .card .pad { padding: 12px; }
+  .kartu-hp tbody tr { padding: 10px 12px; gap: 6px 10px; }
+  .page-h h1 { font-size: 1.125rem; }
+  .portal-in { padding-left: 10px; padding-right: 10px; }
+}

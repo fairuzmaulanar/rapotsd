@@ -56,7 +56,7 @@ route('/portal', {
           <div class="card kpi"><div class="k-l">Ketidakhadiran<span class="k-ic">${ic('how_to_reg', 'sm')}</span></div><div class="k-v">${totalAbsen}<small class="muted" style="font-size:0.875rem"> hari</small></div><div class="k-s">Sakit ${hadir.sakit || 0} · Izin ${hadir.izin || 0} · Alpa ${hadir.alpa || 0}</div></div>
           <div class="card kpi"><div class="k-l">Kokurikuler<span class="k-ic">${ic('diversity_3', 'sm')}</span></div><div class="k-v">${r.kokurikuler.length}</div><div class="k-s">kegiatan dinilai</div></div>
         </div>
-        <div class="seg mt-16" data-tab>${[['ringkas', 'Mata pelajaran'], ['koku', 'Kokurikuler & ekskul'], ['grafik', 'Grafik capaian'], ['lembar', 'Lembar rapor']].map(t => html`<button data-v="${t[0]}" class="${tab === t[0] ? 'on' : ''}">${t[1]}</button>`)}</div>
+        <div class="seg mt-16 tab-ortu" data-tab>${[['ringkas', 'Mata pelajaran'], ['koku', 'Kokurikuler & ekskul'], ['grafik', 'Grafik capaian'], ['lembar', 'Lembar rapor']].map(t => html`<button data-v="${t[0]}" class="${tab === t[0] ? 'on' : ''}">${t[1]}</button>`)}</div>
         <div class="mt-16" data-tabisi></div>`);
       Tab.pasang($('[data-tab]', isi), $('[data-tabisi]', isi), tab, { kunci: 'ortu', label: 'Isi rapor' });
       tabIsi();
