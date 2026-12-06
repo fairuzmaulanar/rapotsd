@@ -2,10 +2,12 @@
 
 Rapor digital SD Kurikulum Merdeka: grid nilai TP & LM bergaya Excel dengan simpan otomatis,
 nilai sumatif STS/SAS, deskripsi capaian otomatis, kokurikuler 8 dimensi profil lulusan,
-alur ajukan → setujui → kunci, cetak rapor A4/F4 dengan QR verifikasi, dan portal orang tua.
+alur ajukan → setujui → kunci, cetak rapor A4/F4 dengan QR verifikasi, portal orang tua, buku induk, dan ekspor e-Rapor.
 
 - **Frontend**: HTML/CSS/JavaScript murni (tanpa build), dihosting di GitHub Pages, bisa dipasang sebagai aplikasi (PWA).
-- **Backend**: Google Apps Script sebagai REST API JSON + Google Sheets sebagai database (dipasang terpisah, tidak ada di repository ini).
+- **Backend**: Google Apps Script sebagai REST API JSON + Google Sheets sebagai database. Salinan kodenya ada di folder `backend/` (dipasang di Apps Script, bukan dijalankan dari GitHub). Tidak ada rahasia di dalamnya.
+- **Administrasi** (sejak v1.11.0): PDF rapor berbasis teks, buku induk, surat keterangan pindah, ekspor nilai untuk e-Rapor, halaman privasi & retensi data kontak orang tua.
+- **Uji otomatis** (sejak v1.10.0): `uji/` + GitHub Actions (`.github/workflows/uji.yml`). Setiap perubahan yang diunggah diuji otomatis; hasilnya tanda ✓/✗ di samping commit.
 
 Panduan lengkap: **[PANDUAN-INSTALASI.md](PANDUAN-INSTALASI.md)**
 
@@ -26,25 +28,32 @@ js/config.js        URL backend
 js/app.min.js       SEMUA JavaScript aplikasi digabung & diperkecil (hasil `node build.js`) — inilah yang dimuat browser
 build.js            penggabung file js/*.js → js/app.min.js
 js/core.js          state, lapisan API (SWR, batch, antrean simpan offline), router, komponen UI
-js/hitung.js        rumus NA & deskripsi (sama dengan backend)
+js/hitung-inti.js   SATU-SATUNYA sumber rumus NA, remedial & deskripsi (disalin apa adanya ke backend/Hitung.gs oleh build.js)
+js/hitung.js        pembungkus rumus untuk tampilan
 js/grid.js          komponen grid nilai bergaya spreadsheet
 js/cetak.js         lembar rapor, leger, QR verifikasi
 js/pages-*.js       halaman publik, guru, wali kelas, kepala sekolah, operator, orang tua
-js/pdf-rapor.js     PDF rapor per siswa / ZIP sekelas (ikut digabung ke app.min.js)
+js/pages-arsip.js   buku induk, surat keterangan pindah, ekspor e-Rapor (.xlsx)
+js/pdf-rapor.js     PDF berbasis teks (pdf-lib): rapor per siswa / ZIP sekelas, buku induk, surat
 js/xlsx-lite.js     impor/ekspor .xlsx (dimuat saat diperlukan)
 js/vendor/          JSZip, pdf-lib & pembuat QR (MIT) — tanpa CDN, dimuat saat diperlukan (lihat LISENSI.txt)
 icons/              ikon aplikasi
+backend/            kode Google Apps Script (dipecah per bagian; URUTAN.txt dipakai uji)
+uji/                uji otomatis: emulator Apps Script, uji backend, uji tampilan (Playwright), uji/lama = kode versi lama untuk uji pemutakhiran
+.github/workflows/  GitHub Actions: menjalankan uji/ setiap ada perubahan
 ```
 
 ## Memperbarui
 Setelah mengubah file di `js/` (kecuali `config.js`), gabungkan ulang dulu (perlu Node.js):
 ```bash
-node build.js
+node build.js          # js/app.min.js + salin rumus ke backend/Hitung.gs
+node uji/semua.js      # (disarankan) uji backend; tambahkan --ui untuk uji tampilan
 git add .
 git commit -m "Pembaruan"
 git push
 ```
 Naikkan `VERSI` di `sw.js` setiap merilis perubahan berkas `js/` atau `css/`.
+Rumus nilai hanya diubah di `js/hitung-inti.js`. Uji otomatis gagal bila `backend/Hitung.gs` tidak sama persis atau `js/app.min.js` belum dibangun ulang.
 
 ## Standar web modern (v1.5)
 Mengikuti panduan *Modern Web Guidance* dari tim Chrome:

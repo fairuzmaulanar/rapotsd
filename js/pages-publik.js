@@ -131,9 +131,10 @@ route('/', {
         <div class="mt-16" data-sk-demo="semua" hidden></div>
         <div class="row wrap gap-12 mt-16 small">
           <a href="#/panduan">${ic('menu_book', 'sm')} Panduan & fitur aplikasi</a>
+          <a href="#/privasi">${ic('shield_person', 'sm')} Privasi & data pribadi</a>
           <span data-sk-wa="Halo operator {sekolah}, saya ingin bertanya tentang rapor digital." data-label="Hubungi operator via WhatsApp" data-tanpa=""></span></div>
       </div></section>
-      <footer class="footer"><div class="kontainer row between wrap gap-8"><span><span data-sk-nama>${(i && i.nama) || 'Rapor Digital Sekolah'}</span> · Rapor digital Kurikulum Merdeka</span><span>Data tersimpan di Google Sheets milik sekolah</span></div></footer>
+      <footer class="footer"><div class="kontainer row between wrap gap-8"><span><span data-sk-nama>${(i && i.nama) || 'Rapor Digital Sekolah'}</span> · Rapor digital Kurikulum Merdeka</span><span>Data tersimpan di Google Sheets milik sekolah · <a href="#/privasi">Privasi</a></span></div></footer>
     </div>`);
     ikatCekKode(view);
     Sekolah.pasang(view);
@@ -216,7 +217,7 @@ route('/ortu', {
         <button class="btn ok lg" type="submit">${ic('login', 'sm')}Masuk</button>
         <div class="col gap-8 small muted"><span>Belum punya PIN atau lupa PIN? Minta ke wali kelas atau operator sekolah.</span>
           <span data-sk-wa="Halo operator {sekolah}, saya orang tua siswa dan lupa PIN Portal Orang Tua. Nama ananda: , kelas: " data-label="Minta PIN via WhatsApp" data-tanpa=""></span>
-          <span><a href="#/masuk">Masuk sebagai guru/staf</a></span></div></form></div></div>`);
+          <span><a href="#/masuk">Masuk sebagai guru/staf</a> · <a href="#/privasi">Cara sekolah menjaga data ananda</a></span></div></form></div></div>`);
     Sekolah.pasang(view);
     const f = $('[data-f]', view), ns = $('#ns', view), pn = $('#pn', view);
     ikatLihatSandi($('[data-lihat]', view), pn);
@@ -289,6 +290,61 @@ route('/panduan', {
       <div class="alert mt-16">${ic('keyboard')}<div><b>Pintasan grid nilai:</b> panah/Enter/Tab pindah sel · ketik angka langsung menimpa · Delete menghapus · Ctrl+V menempel blok dari Excel · Ctrl+Z membatalkan · Esc membatalkan ketikan.</div></div>
       <p class="mt-16"><a class="btn primary" href="${S.token ? '#/beranda' : '#/'}">${ic('arrow_back', 'sm')}Kembali</a></p></div></div>`);
     Sekolah.pasang(view);
+  }
+});
+
+/* ---------- v1.11.0: pemberitahuan privasi (UU No. 27 Tahun 2022 tentang Pelindungan Data Pribadi) ---------- */
+function isiPrivasi(i) {
+  const nama = (i && i.nama) || 'Sekolah';
+  const pv = (i && i.privasi) || {};
+  const bulan = Number(pv.bulan) || 12;
+  const wa = waOperator(i, 'Halo operator {sekolah}, saya ingin bertanya tentang data pribadi ananda di rapor digital. Nama ananda: , kelas: ');
+  const kontak = [];
+  if (pv.kontak) kontak.push(html`<li>${pv.kontak}</li>`);
+  if (pv.email) kontak.push(html`<li>Email sekolah: <a href="mailto:${pv.email}">${pv.email}</a></li>`);
+  if (pv.telepon) kontak.push(html`<li>Telepon sekolah: ${pv.telepon}</li>`);
+  if (wa) kontak.push(html`<li><a href="${wa}" target="_blank" rel="noopener">WhatsApp operator sekolah</a></li>`);
+  if (!kontak.length) kontak.push(html`<li>Wali kelas atau operator ${nama}.</li>`);
+  const bagian = [
+    ['badge', 'Siapa yang mengelola data', html`<p><b>${nama}</b> mengelola data di aplikasi rapor ini dan bertanggung jawab atasnya. Semua data tersimpan di Google Sheets milik akun Google sekolah, bukan di server pihak lain. Data tidak dijual dan tidak dipakai untuk iklan.</p>`],
+    ['folder_shared', 'Data yang disimpan', html`<ul>
+      <li><b>Identitas siswa:</b> nama, NIS, NISN, jenis kelamin, tempat dan tanggal lahir, agama, alamat, serta tanggal masuk, pindah, atau keluar.</li>
+      <li><b>Orang tua/wali:</b> nama, pekerjaan, alamat, dan nomor HP.</li>
+      <li><b>Hasil belajar:</b> nilai, deskripsi capaian, kehadiran, ekstrakurikuler, kokurikuler, catatan wali kelas, dan keputusan kenaikan kelas.</li>
+      <li><b>Catatan sistem:</b> siapa mengubah nilai atau menyetujui rapor dan kapan, untuk menjaga keaslian rapor.</li></ul>`],
+    ['task_alt', 'Untuk apa data dipakai', html`<ul>
+      <li>Menyusun dan mencetak rapor, leger, dan buku induk siswa.</li>
+      <li>Menampilkan rapor kepada orang tua di Portal Orang Tua.</li>
+      <li>Menghubungi orang tua tentang rapor dan kegiatan sekolah.</li>
+      <li>Membuat surat keterangan pindah bila siswa pindah sekolah, dan menyalin nilai ke aplikasi e-Rapor/Dapodik sesuai kewajiban sekolah.</li></ul>`],
+    ['group', 'Siapa yang bisa melihat', html`<ul>
+      <li><b>Guru mapel</b> hanya kelas dan mata pelajaran yang diampu.</li>
+      <li><b>Wali kelas</b> hanya siswa di kelasnya.</li>
+      <li><b>Kepala sekolah dan operator</b> seluruh data sekolah.</li>
+      <li><b>Orang tua</b> hanya rapor anaknya sendiri, dengan NISN dan PIN. PIN disimpan dalam bentuk tersandi sehingga tidak bisa dibaca, termasuk oleh operator.</li>
+      <li><b>Siapa saja yang memegang rapor</b> bisa mengecek keaslian rapor itu dengan kode QR. Pengecekan hanya menampilkan nama, kelas, periode, dan rata-rata nilai rapor tersebut.</li></ul>`],
+    ['schedule', 'Berapa lama data disimpan', html`<ul>
+      <li>Nilai, rapor, dan buku induk adalah arsip sekolah yang wajib disimpan, juga setelah siswa lulus atau pindah.</li>
+      <li>Nomor HP orang tua dan PIN Portal Orang Tua dihapus <b>${bulan} bulan</b> setelah siswa pindah, keluar, atau lulus. Setelah itu portal tidak bisa dibuka lagi dengan PIN lama.</li></ul>`],
+    ['how_to_reg', 'Hak orang tua dan siswa', html`<ul>
+      <li>Menanyakan data apa saja yang disimpan tentang ananda.</li>
+      <li>Meminta data yang salah diperbaiki, misalnya ejaan nama, tanggal lahir, atau nomor HP.</li>
+      <li>Meminta nomor HP atau PIN portal dihapus lebih cepat. Nilai dan rapor tetap disimpan sebagai arsip sekolah.</li>
+      <li>Menyampaikan keberatan bila data dipakai di luar tujuan di atas.</li></ul>`],
+    ['support_agent', 'Hubungi sekolah', html`<p>Pertanyaan atau permintaan tentang data pribadi dapat disampaikan ke:</p><ul>${kontak}</ul>`]];
+  return html`<h1>Privasi & Data Pribadi</h1>
+    <p class="muted mt-8">Penjelasan singkat cara ${nama} menyimpan dan menjaga data siswa dan orang tua di aplikasi rapor digital, sesuai Undang-Undang No. 27 Tahun 2022 tentang Pelindungan Data Pribadi.</p>
+    <div class="col gap-12 mt-16 privasi">${bagian.map(b => html`<section class="card pad"><h2 class="row gap-8">${ic(b[0])}${b[1]}</h2><div class="mt-8">${b[2]}</div></section>`)}</div>`;
+}
+route('/privasi', {
+  judul: 'Privasi & Data Pribadi',
+  render(view) {
+    const kembali = S.token ? (S.isOrtu ? '#/portal' : '#/beranda') : '#/';
+    mount(view, html`<div class="pub">${navPublik()}<div class="kontainer" style="max-width:820px;padding:32px 20px">
+      <div data-privasi>${isiPrivasi(Sekolah.dulu())}</div>
+      <p class="mt-16"><a class="btn primary" href="${kembali}">${ic('arrow_back', 'sm')}Kembali</a></p></div></div>`);
+    Sekolah.pasang(view);
+    API.swr('infoSekolah', {}, i => { const el = $('[data-privasi]', view); if (el && el.isConnected) mount(el, isiPrivasi(i)); }, { ttl: 10 * 60e3 }).catch(() => {});
   }
 });
 

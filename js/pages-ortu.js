@@ -13,8 +13,9 @@ route('/portal', {
         <span class="small muted hide-m">Portal Orang Tua</span>${S.user.demo ? html`<span class="badge warn">Demo</span>` : ''}<span class="grow"></span>
         <span class="row small"><span class="av">${initials(S.user.nama)}</span><span class="hide-m"><b>${S.user.nama}</b></span></span>
         <button class="btn ghost sm" data-keluar>${ic('logout', 'sm')}<span class="hide-m">Keluar</span></button></div></nav>
-      <div class="portal-in" data-isi>${skeleton(6)}</div></div>`);
+      <div class="portal-in"><div data-privasi-info></div><div data-isi>${skeleton(6)}</div></div></div>`);
     $('[data-keluar]', view).onclick = () => keluar();
+    pemberitahuanPrivasi($('[data-privasi-info]', view));
     const isi = $('[data-isi]', view);
 
     const muat = async () => {
@@ -74,7 +75,7 @@ route('/portal', {
       }
       if (tab === 'koku') {
         mount(box, html`<div class="grid2" style="align-items:start"><div class="col gap-12">${r.kokurikuler.length ? r.kokurikuler.map(k => html`<div class="card pad"><div class="lbl">${k.tema || 'Kokurikuler'}</div><h3 style="margin:4px 0 8px">${k.judul}</h3>
-          <p class="small" style="line-height:1.6;margin:0 0 10px">${k.narasi}</p><div class="row wrap gap-4">${k.capaian.map(c => html`<span class="badge ${c.capaian === 'Sangat Baik' ? 'ok' : c.capaian === 'Kurang' ? 'warn' : 'pri'}">${c.dimensi}: ${c.capaian}</span>`)}</div></div>`)
+          <p class="small" style="line-height:1.6;margin:0 0 10px">${k.narasi}</p><div class="row wrap gap-4">${k.capaian.map(c => html`<span class="badge ${/^sangat/i.test(c.capaian) ? 'ok' : /^(kurang|belum)/i.test(c.capaian) ? 'warn' : 'pri'}">${c.dimensi}: ${c.capaian}</span>`)}</div></div>`)
           : html`<div class="card pad">${kosong('diversity_3', 'Belum ada kokurikuler', 'Kegiatan kokurikuler semester ini belum dinilai.')}</div>`}</div>
           <div class="card"><div class="card-h"><h3>${ic('sports_soccer')}Ekstrakurikuler</h3></div><div class="pad col gap-8">${r.ekskul.length ? r.ekskul.map(e => html`<div class="row between"><b>${e.nama}</b><span class="badge pri">${e.predikat || '-'}</span></div>${e.keterangan ? html`<div class="small muted">${e.keterangan}</div>` : ''}`) : html`<p class="small muted">Tidak ada data ekstrakurikuler.</p>`}</div></div></div>`);
       }
@@ -135,3 +136,13 @@ route('/portal', {
     await muat();
   }
 });
+
+/* ---------- v1.11.0: pemberitahuan privasi sekali tampil (ditutup → tidak muncul lagi di perangkat ini) ---------- */
+function pemberitahuanPrivasi(el) {
+  const kunci = 'rk:privasi:' + S.user.id;
+  if (LS.get(kunci)) return;
+  mount(el, html`<div class="alert mb-12" role="note">${ic('shield_person')}<div class="grow"><b>Data ananda dijaga sekolah.</b>
+    Nilai dan identitas ananda tersimpan di Google Sheets milik sekolah, hanya bisa dilihat guru terkait dan orang tua dengan PIN, dan tidak dibagikan ke pihak lain.
+    <a href="#/privasi">Baca selengkapnya</a></div><button class="btn icon ghost sm" data-tutup aria-label="Tutup pemberitahuan">${ic('close', 'sm')}</button></div>`);
+  $('[data-tutup]', el).onclick = () => { LS.set(kunci, 1); mount(el, ''); };
+}

@@ -32,6 +32,14 @@ route('/sekolah', {
             <span class="xs muted">Kalimat 1: TP yang paling dikuasai. Kalimat 2: TP terendah, diutamakan yang di bawah KKTP. Tidak mengubah rapor yang sudah disetujui.</span></div>
           <div class="field"><label>Kalimat TP di bawah KKTP</label><input class="input" name="kalimat_bimbingan" value="${s.kalimat_bimbingan || 'Perlu bimbingan dalam'}"></div>
           <div class="field"><label>KKTP default mapel baru</label><input class="input" type="number" min="0" max="100" name="kktp_default" value="${s.kktp_default || 75}"></div>
+          <div class="field span2"><label for="aturan-rem">Nilai TP setelah remedial</label><select class="select" id="aturan-rem" name="aturan_remedial">${Object.keys(ATURAN_REMEDIAL).map(k => html`<option value="${k}" ${(s.aturan_remedial || 'kktp') === k ? raw('selected') : ''}>${ATURAN_REMEDIAL[k].charAt(0).toUpperCase() + ATURAN_REMEDIAL[k].slice(1)}</option>`)}</select>
+            <span class="xs muted">Nilai awal tetap tersimpan. Remedial hanya dihitung untuk TP di bawah KKTP dan tidak pernah menurunkan nilai.</span></div>
+          <div class="field span2"><label for="bobot-bawaan">Bobot nilai akhir untuk mapel-kelas baru</label><div class="row wrap gap-8"><select class="select grow" id="bobot-bawaan" name="bobot_bawaan">${PRESET_BOBOT.concat(PRESET_BOBOT.some(p => p.b === (s.bobot_bawaan || '1,1,1')) ? [] : [{ b: s.bobot_bawaan, label: 'Lainnya (' + s.bobot_bawaan + ')' }]).map(p => html`<option value="${p.b}" ${(s.bobot_bawaan || '1,1,1') === p.b ? raw('selected') : ''}>${p.label}</option>`)}</select>
+            <button class="btn ghost" type="button" data-terapkan-bobot>${ic('done_all', 'sm')}Terapkan ke semua mapel-kelas</button></div>
+            <span class="xs muted">Guru tetap bisa menyesuaikan bobot mapelnya sendiri. Kelas yang rapornya sedang diajukan atau terkunci dilewati.</span></div>
+          <div class="field span2"><label for="label-koku">Label capaian kokurikuler (tertinggi → terendah)</label><input class="input" id="label-koku" name="label_kokurikuler" value="${s.label_kokurikuler || 'Sangat Baik,Baik,Cukup,Kurang'}">
+            <div class="row wrap gap-8 mt-8">${[['Sangat Baik,Baik,Cukup,Kurang', 'Sangat Baik … Kurang'], ['Sangat Berkembang,Berkembang Sesuai Harapan,Mulai Berkembang,Belum Berkembang', 'Sangat Berkembang … Belum Berkembang']].map(([v, t]) => html`<button class="btn sm ghost" type="button" data-label-koku="${v}">${t}</button>`)}</div>
+            <span class="xs muted">4 label dipisah koma. Sesuaikan dengan panduan kokurikuler dinas Anda. Capaian yang sudah diisi ikut berganti label sesuai urutannya.</span></div>
           <div class="field"><label>Kertas default</label><select class="select" name="kertas">${['A4', 'F4'].map(k => html`<option ${s.kertas === k ? raw('selected') : ''}>${k}</option>`)}</select></div>
           <div class="field"><label>Ranking di leger</label><select class="select" name="tampil_ranking"><option value="tidak">Sembunyikan</option><option value="ya" ${s.tampil_ranking === 'ya' ? raw('selected') : ''}>Tampilkan</option></select></div>
           <div class="field"><label>WA operator (portal ortu)</label><input class="input" name="wa_operator" value="${s.wa_operator || ''}" placeholder="62812…"></div></div></form>
@@ -52,7 +60,16 @@ route('/sekolah', {
         <div class="pad col gap-12"><p class="small muted" style="margin:0">Menampilkan tombol <b>masuk satu klik</b> (kepala sekolah, wali kelas, guru mapel, wali murid) di halaman masuk — hanya untuk akun contoh berakhiran <b>@demo.sch.id</b>. Peran operator tidak pernah tersedia lewat mode demo.</p>
           <div class="field"><label for="mode-demo">Status</label><select class="select" id="mode-demo" name="mode_demo"><option value="tidak">Nonaktif</option><option value="ya" ${s.mode_demo === 'ya' ? raw('selected') : ''}>Aktif — tampilkan tombol demo</option></select></div>
           ${S.boot.demo && !S.boot.demo.aktif ? html`<div class="alert err small">${ic('block', 'sm')}<div><b>Mode demo dimatikan otomatis</b> karena ${S.boot.demo.alasan}. Tombol demo hanya tampil bila sekolah masih memakai data contoh saja.</div></div>` : ''}
-          <div class="alert warn small">${ic('warning', 'sm')}<div>Matikan sebelum sekolah memakai data asli. Mode demo juga mati sendiri begitu ada akun guru atau rombel asli. Saat dimatikan, semua sesi demo langsung berakhir.</div></div></div></form></div>
+          <div class="alert warn small">${ic('warning', 'sm')}<div>Matikan sebelum sekolah memakai data asli. Mode demo juga mati sendiri begitu ada akun guru atau rombel asli. Saat dimatikan, semua sesi demo langsung berakhir.</div></div></div></form>
+      <form class="card" data-privasi><div class="card-h"><h3>${ic('privacy_tip')}Privasi & retensi data</h3><button class="btn sm primary" type="submit">${ic('save', 'sm')}Simpan</button></div>
+        <div class="pad col gap-12"><p class="small muted" style="margin:0">Mengikuti UU No. 27 Tahun 2022 tentang Pelindungan Data Pribadi. Halaman <a href="#/privasi" target="_blank" rel="noopener">Privasi</a> (terbuka untuk umum) menjelaskan data apa yang disimpan, untuk apa, dan siapa yang bisa melihatnya.</p>
+          <div class="form-grid">
+            <div class="field span2"><label for="pv-k">Kontak untuk pertanyaan data pribadi</label><input class="input" id="pv-k" name="privasi_kontak" value="${s.privasi_kontak || ''}" placeholder="mis. Operator sekolah, 0812-… (kosong = WA operator)" maxlength="200"></div>
+            <div class="field"><label for="pv-b">Simpan nomor HP & PIN orang tua siswa yang sudah keluar selama</label><select class="select" id="pv-b" name="retensi_kontak_bulan">${[...new Set(['6', '12', '24', '36', String(s.retensi_kontak_bulan || '12')])].sort((a, b) => a - b).map(v => html`<option value="${v}" ${String(s.retensi_kontak_bulan || '12') === v ? raw('selected') : ''}>${v} bulan</option>`)}</select></div>
+            <div class="field"><label for="pv-o">Hapus otomatis tiap bulan</label><select class="select" id="pv-o" name="retensi_otomatis"><option value="tidak">Tidak, periksa manual</option><option value="ya" ${s.retensi_otomatis === 'ya' ? raw('selected') : ''}>Ya, hapus otomatis</option></select>
+              <span class="xs muted">Berjalan tiap tanggal 2 lewat pemicu <code>retensiBulanan</code> (dipasang fungsi <code>pasangPemicuRutin</code>).</span></div></div>
+          <div class="alert small">${ic('info', 'sm')}<div>Yang dihapus hanya <b>nomor HP orang tua</b> dan <b>PIN portal orang tua</b> milik siswa yang sudah pindah, keluar, atau lulus lebih lama dari masa simpan. Identitas, nilai, dan rapor tetap disimpan karena termasuk arsip sekolah (buku induk).</div></div>
+          <div><button class="btn ghost sm" type="button" data-retensi-cek>${ic('manage_search', 'sm')}Periksa data yang lewat masa simpan</button></div><div data-retensi-hasil></div></div></form></div>
       <div class="col gap-16"><div class="card"><div class="card-h"><h3>${ic('event')}Tahun ajaran & semester</h3><button class="btn sm primary" data-periode-baru>${ic('add', 'sm')}Periode baru</button></div>
         <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Tahun ajaran</th><th>Semester</th><th>Tgl rapor STS / SAS</th><th>Status</th><th></th></tr></thead>
         <tbody>${sortBy(S.boot.periode, x => x.tahun_ajaran + x.semester).reverse().map(x => html`<tr><td><b>${x.tahun_ajaran}</b></td><td>${x.semester}</td><td class="small">${tglID(x.tgl_rapor_sts) || '–'} / ${tglID(x.tgl_rapor_sas) || '–'}</td>
@@ -84,7 +101,21 @@ route('/sekolah', {
     $('[data-aturan]', view).onsubmit = e => simpanForm(e, 'Aturan rapor');
     $('[data-notif]', view).onsubmit = e => simpanForm(e, 'Pengaturan notifikasi');
     $('[data-demo-f]', view).onsubmit = e => simpanForm(e, 'Mode demo');
+    $('[data-privasi]', view).onsubmit = e => simpanForm(e, 'Pengaturan privasi');
+    $('[data-retensi-cek]', view).onclick = e => periksaRetensi(e.currentTarget, $('[data-retensi-hasil]', view));
     $('[data-url-ini]', view).onclick = () => { $('[name=url_aplikasi]', view).value = location.origin + location.pathname; };
+    view.addEventListener('click', e => { const b = e.target.closest('[data-label-koku]'); if (b) $('[name=label_kokurikuler]', view).value = b.dataset.labelKoku; });
+    $('[data-terapkan-bobot]', view).onclick = async e => {
+      const b = $('[name=bobot_bawaan]', view).value, p = PRESET_BOBOT.find(x => x.b === b);
+      const ya = await konfirmasi('Terapkan bobot ke semua mapel-kelas?', html`Semua mapel di tahun ajaran aktif memakai bobot <b>${p ? p.label : b}</b>, dan pilihan ini menjadi bawaan untuk mapel-kelas baru. Bobot yang sudah diatur guru ikut diganti. Nilai akhir yang tampil langsung dihitung ulang; rapor yang sudah disetujui tidak berubah.`, 'Terapkan');
+      if (!ya) return;
+      const btn = $('[data-terapkan-bobot]', view); btn.classList.add('busy');
+      try {
+        const r = await API.call('terapkanBobot', { bobot: b, jadikanBawaan: true });
+        await segarkanBoot();
+        toast(r.diubah + ' mapel-kelas diperbarui' + (r.dilewati.length ? '. Dilewati (rapor diajukan/terkunci): ' + r.dilewati.join(', ') : '') + '.', r.dilewati.length ? 'warn' : 'ok');
+      } catch (ex) { toast(ex.message, 'err'); } finally { btn.classList.remove('busy'); }
+    };
     view.addEventListener('click', async e => {
       if (e.target.closest('[data-tambah-pred]')) { $('[data-pred]', view).insertAdjacentHTML('beforeend', TT.html(barisPred())); }
       const un = e.target.closest('[data-uji-notif]');
@@ -144,6 +175,28 @@ route('/sekolah', {
     });
   }
 });
+
+/** v1.11.0: pratinjau & jalankan retensi data kontak orang tua siswa yang sudah keluar. */
+async function periksaRetensi(btn, kotak) {
+  btn.classList.add('busy');
+  try {
+    const r = await API.call('pratinjauRetensi', {});
+    if (!r.siswa.length) { mount(kotak, html`<div class="alert ok small">${ic('task_alt', 'sm')}<div>Tidak ada data kontak yang lewat masa simpan ${r.bulan} bulan.</div></div>`); return; }
+    const nama = r.siswa.slice(0, 8).map(x => x.nama + ' (' + labelStatus(x.status).toLowerCase() + ' ' + tglID(x.tgl_mutasi) + ')').join(', ') + (r.siswa.length > 8 ? ', dan ' + (r.siswa.length - 8) + ' lainnya' : '');
+    mount(kotak, html`<div class="alert warn small">${ic('person_remove', 'sm')}<div class="grow"><b>${r.siswa.length} siswa</b> sudah lebih dari ${r.bulan} bulan keluar dan masih punya nomor HP orang tua atau PIN portal: ${nama}.
+      <div class="mt-8"><button class="btn sm danger" type="button" data-retensi-jalan>${ic('delete_sweep', 'sm')}Hapus nomor HP & PIN ${r.siswa.length} siswa</button></div></div></div>`);
+    $('[data-retensi-jalan]', kotak).onclick = async ev => {
+      const b = ev.currentTarget;   // ambil sebelum await: currentTarget kosong setelah event selesai
+      if (!await konfirmasi('Hapus data kontak?', 'Nomor HP orang tua dan PIN portal ' + r.siswa.length + ' siswa dihapus permanen, dan sesi portal mereka diakhiri. Identitas, nilai, dan rapor tidak dihapus. Tindakan ini tercatat di audit log.', 'Hapus', 'danger')) return;
+      b.classList.add('busy');
+      try {
+        const h = await API.call('jalankanRetensi', { siswa_ids: r.siswa.map(x => x.id) });
+        API.invalidate('daftarSiswa');
+        mount(kotak, html`<div class="alert ok small">${ic('task_alt', 'sm')}<div>Data kontak ${h.jumlah} siswa dihapus (${h.telp} nomor HP, ${h.pin} PIN).</div></div>`);
+      } catch (ex) { toast(ex.message, 'err'); b.classList.remove('busy'); }
+    };
+  } catch (ex) { toast(ex.message, 'err'); } finally { btn.classList.remove('busy'); }
+}
 
 /* ============================================================
    PENGGUNA & PERAN
@@ -215,8 +268,10 @@ function formSiswa(x = {}) {
     <div class="field full mutasi"><label>Status & mutasi</label><div class="form-grid">
       <select class="select" name="status" aria-label="Status siswa">${STATUS_SISWA.map(([v, l]) => html`<option value="${v}" ${(x.status || 'aktif') === v ? raw('selected') : ''}>${l}</option>`)}</select>
       <input class="input" type="date" name="tgl_mutasi" aria-label="Tanggal mutasi" value="${String(x.tgl_mutasi || '').slice(0, 10)}">
-      <input class="input span2" name="ket_mutasi" aria-label="Keterangan mutasi" value="${x.ket_mutasi || ''}" placeholder="Keterangan, mis. pindah ke SDN 2 Contoh"></div>
-      <span class="xs muted">Selain "Aktif", siswa dikeluarkan dari rombel tahun ajaran ini. Nilai yang sudah ada tetap tersimpan.</span></div></div>`;
+      <input class="input span2" name="ket_mutasi" aria-label="Keterangan mutasi" value="${x.ket_mutasi || ''}" placeholder="Keterangan / alasan, mis. ikut orang tua pindah tugas">
+      <input class="input span2" name="sekolah_tujuan" aria-label="Sekolah tujuan" value="${x.sekolah_tujuan || ''}" placeholder="Sekolah tujuan (bila pindah), mis. SDN 2 Contoh, Kota X" maxlength="200">
+      <input class="input span2" name="no_surat_pindah" aria-label="Nomor surat keterangan pindah" value="${x.no_surat_pindah || ''}" placeholder="Nomor surat keterangan pindah (opsional)" maxlength="80"></div>
+      <span class="xs muted">Selain "Aktif", siswa dikeluarkan dari rombel tahun ajaran ini. Nilai yang sudah ada tetap tersimpan. Surat keterangan pindah/keluar dibuat dari tombol ${ic('description', 'sm')} di daftar siswa.</span></div></div>`;
 }
 const STATUS_SISWA = [['aktif', 'Aktif'], ['pindah', 'Pindah sekolah'], ['keluar', 'Keluar / mengundurkan diri'], ['lulus', 'Lulus']];
 const labelStatus = v => (STATUS_SISWA.find(x => x[0] === v) || [, 'Aktif'])[1];
@@ -253,7 +308,7 @@ route('/siswa', {
         <tbody>${t.slice(0, 800).map(s => html`<tr><td class="c"><input type="checkbox" data-pilih="${s.id}" ${pilih.has(s.id) ? raw('checked') : ''}></td><td><b>${s.nama}</b>${s.panggilan ? html`<div class="xs muted">${s.panggilan}</div>` : ''}</td>
           <td class="mono small">${s.nisn || '–'}<div class="xs muted">${s.nis || ''}</div></td><td class="c">${s.jk}</td><td class="small">${s.agama}</td><td>${(s.status || 'aktif') !== 'aktif' ? html`<span class="badge dark" title="${s.ket_mutasi || ''}">${labelStatus(s.status)}${s.tgl_mutasi ? ' · ' + tglID(s.tgl_mutasi) : ''}</span>` : s.kelas ? html`<span class="badge pri">${s.kelas}</span>` : html`<span class="badge warn">–</span>`}</td>
           <td class="small">${s.nama_ayah || s.nama_ibu || s.nama_wali || '–'}</td><td class="c">${s.punyaPin ? ic('check_circle', 'sm ok-t') : html`<span class="muted">–</span>`}</td>
-          <td class="right"><button class="btn sm ghost" data-edit="${s.id}" title="Ubah data siswa" aria-label="Ubah data ${s.nama}">${ic('edit', 'sm')}</button></td></tr>`)}</tbody></table></div>
+          <td class="right nowrap">${s.status === 'pindah' || s.status === 'keluar' ? html`<button class="btn sm ghost" data-surat="${s.id}" title="Surat keterangan ${s.status}" aria-label="Surat keterangan ${s.status} ${s.nama}">${ic('description', 'sm')}</button>` : ''}<button class="btn sm ghost" data-edit="${s.id}" title="Ubah data siswa" aria-label="Ubah data ${s.nama}">${ic('edit', 'sm')}</button></td></tr>`)}</tbody></table></div>
         ${t.length > 800 ? html`<p class="small muted pad">Menampilkan 800 dari ${t.length}. Persempit dengan pencarian.</p>` : ''}${!t.length ? kosong('school', 'Belum ada siswa', 'Impor data siswa dari Excel atau tambahkan satu per satu.') : ''}`);
     };
     const muat = async () => { await API.swr('daftarSiswa', {}, d => { if (p.alive()) { data = d; gambar(); } }, { ttl: 5000 }); };
@@ -276,6 +331,8 @@ route('/siswa', {
         XLSXLite.unduh('Template_Impor_Siswa.xlsx', [{ nama: 'Siswa', rows: [KOLOM_IMPOR.map(k => k[1]), ['0123456789', '2301', 'Contoh Nama Siswa', 'Contoh', 'L', 'Kota', '2016-05-17', 'Islam', 'TK Harapan', 'Jl. Melati 1', 'Budi', 'Wiraswasta', 'Sari', 'Guru', '', '', '', '62812xxxx']] }]);
       }
       if (e.target.closest('[data-impor]')) imporSiswa(() => { API.invalidate('daftarSiswa'); muatBoot(true); muat(); });
+      const su = e.target.closest('[data-surat]');
+      if (su) { const x = data.find(s => s.id === su.dataset.surat); if (x) { await Arsip.suratPindah(x); API.invalidate('daftarSiswa'); muat(); } }
       if (e.target.closest('[data-pin]')) {
         const ids = pilih.size ? [...pilih] : data.filter(s => !fKelas || s.rombel_id === fKelas).map(s => s.id);
         if (!ids.length) return toast('Pilih siswa terlebih dahulu.', 'warn');
@@ -360,7 +417,7 @@ route('/rombel', {
       Tab.pasang($('[data-tab]', box), ti, tab, { kunci: 'rombel', label: 'Detail rombel' });
       if (tab === 'pengampu') {
         const mrs = sortBy(S.boot.mapelRombel.filter(m => m.rombel_id === rb.id), m => Number(B.mapel(m.mapel_id).urutan) || 99);
-        const belum = S.boot.mapel.filter(mp => isTrue(mp.aktif) && !mrs.some(m => m.mapel_id === mp.id));
+        const belum = S.boot.mapel.filter(mp => isTrue(mp.aktif) && mapelUntukTingkat(mp, rb.tingkat) && !mrs.some(m => m.mapel_id === mp.id));
         mount(ti, html`<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Mapel</th><th style="min-width:200px">Guru pengampu</th><th class="c">KKTP</th><th class="c">b_TP</th><th class="c">b_LM</th><th class="c">b_SAS</th><th></th></tr></thead>
           <tbody>${mrs.map(m => { const mp = B.mapel(m.mapel_id); return html`<tr data-mr="${m.id}"><td><b>${mp.nama}</b><div class="xs muted">${mp.kelompok}${mp.agama ? ' · ' + mp.agama : ''}${m.peserta ? ' · peserta terpilih' : ''}</div></td>
             <td><select class="select" data-k="guru_id">${guruOps(m.guru_id)}</select></td>
@@ -455,6 +512,11 @@ async function naikKelas() {
 /* ============================================================
    MAPEL & EKSKUL
    ============================================================ */
+/** v1.10.0: rombel tahun ajaran aktif yang masih memuat mapel di luar tingkatnya. */
+function mapelDiLuarTingkat(mp) {
+  if (!tingkatMapel(mp).length) return [];
+  return B.rombelTA().filter(r => !mapelUntukTingkat(mp, r.tingkat) && S.boot.mapelRombel.some(m => m.rombel_id === r.id && m.mapel_id === mp.id)).map(r => r.nama);
+}
 route('/mapel', {
   judul: 'Mapel & Ekskul', shell: true, auth: 'staf', peran: ['operator'],
   async render(view, p) {
@@ -462,10 +524,10 @@ route('/mapel', {
     if (!p.alive()) return;
     const gambar = () => mount(view, html`${kepalaHalaman('Administrasi', 'Mata Pelajaran & Ekstrakurikuler', 'Mapel agama otomatis hanya diikuti siswa yang beragama sesuai. Seni & mulok bisa dibatasi pesertanya di menu Rombel.')}
       <div class="grid2 lebar-kiri" style="align-items:start"><div class="card"><div class="card-h"><h3>${ic('menu_book')}Mata pelajaran</h3><button class="btn sm primary" data-mapel-baru>${ic('add', 'sm')}Mapel</button></div>
-        <div class="tbl-wrap"><table class="tbl"><thead><tr><th class="c">Urut</th><th>Nama</th><th>Singkatan</th><th>Kelompok</th><th>Status</th><th></th></tr></thead>
-        <tbody>${sortBy(S.boot.mapel, m => (Number(m.urutan) || 99) * 100 + (m.agama ? 1 : 0)).map(m => html`<tr><td class="c">${m.urutan}</td><td><b>${m.nama}</b></td><td>${m.singkatan}</td>
-          <td><span class="badge">${m.kelompok}${m.agama ? ' · ' + m.agama : ''}</span></td><td>${isTrue(m.aktif) ? html`<span class="badge ok">Aktif</span>` : html`<span class="badge">Nonaktif</span>`}</td>
-          <td class="right" style="white-space:nowrap">${isTrue(m.aktif) ? html`<button class="btn sm ghost" data-sebar="${m.id}" title="Tambahkan ke semua rombel TA aktif">${ic('playlist_add', 'sm')}</button>` : ''}<button class="btn sm ghost" data-mapel="${m.id}" title="Ubah mapel" aria-label="Ubah mapel ${m.nama}">${ic('edit', 'sm')}</button></td></tr>`)}</tbody></table></div></div>
+        <div class="tbl-wrap"><table class="tbl"><thead><tr><th class="c">Urut</th><th>Nama</th><th>Singkatan</th><th>Kelompok</th><th>Kelas</th><th>Status</th><th></th></tr></thead>
+        <tbody>${sortBy(S.boot.mapel, m => (Number(m.urutan) || 99) * 100 + (m.agama ? 1 : 0)).map(m => { const luar = mapelDiLuarTingkat(m); return html`<tr><td class="c">${m.urutan}</td><td><b>${m.nama}</b>${luar.length ? html`<div class="xs warn-t">${ic('warning', 'sm')}Masih terpasang di ${luar.join(', ')}. Hapus lewat menu Rombel bila tidak diajarkan.</div>` : ''}</td><td>${m.singkatan}</td>
+          <td><span class="badge">${m.kelompok}${m.agama ? ' · ' + m.agama : ''}</span></td><td class="nowrap">${tingkatMapel(m).length ? 'Kelas ' + tingkatMapel(m).join(', ') : html`<span class="muted">Semua</span>`}</td><td>${isTrue(m.aktif) ? html`<span class="badge ok">Aktif</span>` : html`<span class="badge">Nonaktif</span>`}</td>
+          <td class="right" style="white-space:nowrap">${isTrue(m.aktif) ? html`<button class="btn sm ghost" data-sebar="${m.id}" title="Tambahkan ke semua rombel TA aktif">${ic('playlist_add', 'sm')}</button>` : ''}<button class="btn sm ghost" data-mapel="${m.id}" title="Ubah mapel" aria-label="Ubah mapel ${m.nama}">${ic('edit', 'sm')}</button></td></tr>`; })}</tbody></table></div></div>
         <div class="card"><div class="card-h"><h3>${ic('sports_soccer')}Ekstrakurikuler</h3><button class="btn sm primary" data-ek-baru>${ic('add', 'sm')}Ekskul</button></div>
           <div class="col pad">${S.boot.ekskul.map(e => html`<div class="row card pad" style="box-shadow:none;border:1px solid var(--line);padding:8px 10px"><div class="grow"><b>${e.nama}</b> ${isTrue(e.wajib) ? html`<span class="badge pri">Wajib</span>` : ''}<div class="xs muted">${e.pembina || ''}</div></div>
             <button class="btn sm ghost" data-ek="${e.id}" title="Ubah ekskul" aria-label="Ubah ekskul ${e.nama}">${ic('edit', 'sm')}</button><button class="btn sm ghost" data-ek-hapus="${e.id}" title="Hapus ekskul" aria-label="Hapus ekskul ${e.nama}">${ic('delete', 'sm err-t')}</button></div>`)}
@@ -479,15 +541,18 @@ route('/mapel', {
           <div class="field"><label>Singkatan</label><input class="input" name="singkatan" value="${m.singkatan || ''}"></div><div class="field"><label>Urutan di rapor</label><input class="input" type="number" name="urutan" value="${m.urutan}"></div>
           <div class="field"><label>Kelompok</label><select class="select" name="kelompok">${[['umum', 'Umum'], ['agama', 'Agama'], ['seni', 'Seni (pilihan)'], ['mulok', 'Muatan lokal']].map(k => html`<option value="${k[0]}" ${m.kelompok === k[0] ? raw('selected') : ''}>${k[1]}</option>`)}</select></div>
           <div class="field"><label>Agama (khusus kelompok agama)</label><select class="select" name="agama"><option value="">–</option>${AGAMA.map(a => html`<option ${m.agama === a ? raw('selected') : ''}>${a}</option>`)}</select></div>
+          <fieldset class="field span2"><legend>Diajarkan di kelas</legend><div class="row wrap gap-12">${[1, 2, 3, 4, 5, 6].map(t => html`<label class="check"><input type="checkbox" name="tingkat_kelas" data-multi="1" value="${t}" ${mapelUntukTingkat(m, t) ? raw('checked') : ''}>Kelas ${t}</label>`)}</div>
+            <span class="xs muted">Contoh: Koding dan Kecerdasan Artifisial hanya kelas 5–6. Mapel hanya masuk ke rombel tingkat ini.</span></fieldset>
           <label class="check"><input type="checkbox" name="aktif" ${isTrue(m.aktif) ? raw('checked') : ''}>Aktif (otomatis masuk ke rombel baru)</label></div>`,
           aksi: [{ label: 'Batal', kelas: 'ghost', nilai: null }, { label: 'Simpan', kelas: 'primary', onClick: bg => API.call('simpanMapel', Object.assign({ id: m.id }, nilaiForm(bg))) }] });
         if (v) { await segarkanBoot(); gambar(); toast('Mapel disimpan.', 'ok'); }
       }
       const sb = e.target.closest('[data-sebar]');
       if (sb) {
-        const items = B.rombelTA().filter(r => !S.boot.mapelRombel.some(m => m.rombel_id === r.id && m.mapel_id === sb.dataset.sebar))
+        const mpS = B.mapel(sb.dataset.sebar);
+        const items = B.rombelTA().filter(r => mapelUntukTingkat(mpS, r.tingkat) && !S.boot.mapelRombel.some(m => m.rombel_id === r.id && m.mapel_id === sb.dataset.sebar))
           .map(r => ({ rombel_id: r.id, mapel_id: sb.dataset.sebar, kktp: Number(S.pengaturan.kktp_default) || 75 }));
-        if (!items.length) return toast('Mapel ini sudah ada di semua rombel.', 'info');
+        if (!items.length) return toast('Mapel ini sudah ada di semua rombel yang sesuai tingkatnya.', 'info');
         await API.call('simpanMapelRombel', { items }); await segarkanBoot(); toast('Ditambahkan ke ' + items.length + ' rombel.', 'ok');
       }
       const eb = e.target.closest('[data-ek],[data-ek-baru]');

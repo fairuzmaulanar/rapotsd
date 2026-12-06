@@ -243,7 +243,7 @@ Email dikirim dari akun Google pemilik Apps Script. Kuota harian: ±100 penerima
 ### G4. PDF rapor tanpa dialog cetak
 - Wali kelas: **Leger & Rapor → Pratinjau & cetak** → **Unduh PDF** (satu siswa) atau **PDF per siswa (.zip)** (sekelas, ±1 detik per siswa).
 - Orang tua: tombol **Unduh PDF rapor** di portal. Bila perangkat tidak mendukung, aplikasi otomatis membuka dialog cetak.
-- PDF berisi gambar halaman rapor yang sama persis dengan hasil cetak (teks tidak bisa disalin). Logo dari situs lain hanya ikut tampil bila situs itu mengizinkan; logo yang disimpan di GitHub Pages yang sama selalu tampil.
+- Sejak v1.11.0 PDF berisi **teks** (bisa dicari dan disalin, ±10–20 KB per siswa). Bila pembuatan PDF teks gagal di perangkat tertentu, aplikasi otomatis memakai cara lama (gambar halaman). Logo dari situs lain hanya ikut tampil bila situs itu mengizinkan; logo yang disimpan di GitHub Pages yang sama selalu tampil.
 
 ### G5. Mutasi siswa
 Menu **Data Siswa** → ubah siswa → **Status & mutasi**: Pindah sekolah, Keluar, atau Lulus, beserta tanggal dan keterangan. Siswa langsung keluar dari rombel tahun ajaran ini, sedangkan nilainya tetap tersimpan. Gunakan filter **Siswa mutasi** untuk melihat daftarnya.
@@ -311,6 +311,47 @@ Yang HARUS dijaga pemilik akun (tidak bisa diatur dari kode):
 1. **Akun Google pemilik** Apps Script & spreadsheet: aktifkan **Verifikasi 2 Langkah**. Akun ini adalah kunci seluruh data.
 2. **Spreadsheet database:** Bagikan → *Akses umum* = **Dibatasi**. Jangan dibagikan ke siapa pun.
 3. **Proyek Apps Script:** jangan tambahkan editor lain. Siapa pun yang bisa mengedit skrip bisa membaca semua data.
-4. **Akun GitHub:** aktifkan 2FA. Repositori hanya berisi tampilan; jangan pernah menaruh sandi atau token di sana.
+4. **Akun GitHub:** aktifkan 2FA. Repositori berisi tampilan dan salinan kode server tanpa rahasia; jangan pernah menaruh sandi atau token di sana.
 5. Bila curiga ada kebocoran: jalankan `rotasiSecretSesi` (semua orang keluar), reset sandi operator, buat ulang PIN orang tua.
 6. Ganti PIN orang tua lama (6 angka) dengan PIN baru 8 angka saat pembagian rapor berikutnya.
+
+## BAGIAN K — Penilaian (versi 1.10.0)
+
+Setelah memperbarui kode server, jalankan **`setupAppEnvironment`** sekali lagi di editor Apps Script. Fungsi ini menambah kolom baru
+(`Mapel.tingkat_kelas`, `BukuNilai.catatan`) dan pengaturan baru dengan nilai bawaan, tanpa mengubah data lama. KKA otomatis diatur untuk kelas 5–6.
+
+- **Remedial per TP.** Di Grid Nilai, tombol **Remedial** menampilkan sel yang nilai awalnya di bawah KKTP. Nilai awal tetap tersimpan.
+  Operator memilih aturannya di *Profil, Periode & Predikat → Aturan rapor*: nilai tertinggi dibatasi KKTP (bawaan), nilai tertinggi, atau rata-rata.
+  Remedial tidak pernah menurunkan nilai.
+- **Sumatif dan formatif.** Grid nilai hanya untuk asesmen sumatif. Umpan balik harian ditulis di **Catatan formatif** (panel kanan); catatan ini tidak masuk nilai atau rapor.
+- **Bobot nilai akhir.** Pilihan siap pakai, misalnya *Sumatif TP + SAS (1 : 0 : 1)*. Operator bisa menjadikannya bawaan dan menerapkannya ke semua mapel-kelas sekaligus; kelas yang rapor akhirnya sedang diajukan atau terkunci dilewati.
+- **Mapel per tingkat kelas.** Di *Mapel & Ekskul*, centang kelas tempat mapel diajarkan. Rombel baru hanya mendapat mapel yang sesuai tingkatnya.
+- **Label capaian kokurikuler** bisa disesuaikan dengan panduan dinas (4 label). Capaian yang sudah diisi ikut berganti sesuai urutan.
+- Pengaturan yang mengubah isi rapor (aturan remedial, label kokurikuler, deskripsi) terkunci selama ada rapor yang menunggu persetujuan. Rapor yang sudah disetujui tidak pernah berubah.
+
+**Uji otomatis.** Folder `uji/` dan `.github/workflows/uji.yml` membuat GitHub menjalankan ±90 uji backend dan uji tampilan setiap kali ada perubahan.
+Hasilnya terlihat di tab **Actions** repositori (✓ hijau = aman). Bila merah, buka jalannya lalu unduh *tangkapan-layar* untuk melihat bagian yang gagal.
+
+---
+
+## BAGIAN L — Administrasi & privasi (versi 1.11.0)
+
+Setelah memperbarui kode server, jalankan **`setupAppEnvironment`** sekali lagi (menambah kolom `sekolah_tujuan` dan `no_surat_pindah`
+di sheet Siswa, serta 3 pengaturan privasi), lalu **`pasangPemicuRutin`** (menambah pemicu bulanan `retensiBulanan`).
+
+- **Ekspor e-Rapor.** *Leger & Rapor → Leger nilai → Ekspor e-Rapor* membuat satu file .xlsx: data siswa, rekap nilai, satu sheet per mapel
+  (nilai akhir, predikat, capaian tertinggi & perlu bimbingan, TP tertinggi/terendah), ekstrakurikuler, ketidakhadiran, catatan wali kelas, dan kokurikuler.
+  Bila rapor sudah disetujui, isinya diambil dari rapor resmi. Cocokkan baris di e-Rapor berdasarkan **NISN**.
+- **PDF rapor berbasis teks.** Lebih kecil (±10–20 KB per siswa) dan teksnya bisa dicari. Rapor yang belum disetujui bertanda DRAF tipis.
+- **Buku induk** (operator & kepala sekolah): menu *Administrasi → Buku Induk*. Identitas siswa & orang tua, riwayat nilai rapor akhir semester
+  yang sudah disetujui (satu kolom per semester), dan data meninggalkan sekolah. Pratinjau, cetak, PDF satu siswa, atau PDF sekelas (.zip).
+  Pilihan *Siswa mutasi* menampilkan siswa yang pindah, keluar, atau lulus. Nomor HP orang tua tidak dicetak.
+- **Surat keterangan pindah/keluar.** *Data Siswa* → tombol dokumen di baris siswa berstatus pindah/keluar. Isi nomor surat dan sekolah tujuan
+  (ikut tersimpan), pilih tanggal, dan bisa melampirkan riwayat nilai.
+- **Privasi.** Halaman publik `#/privasi` menjelaskan data yang disimpan, tujuan, siapa yang bisa melihat, lama penyimpanan, hak orang tua,
+  dan kontak sekolah (UU No. 27 Tahun 2022). Tautannya ada di halaman depan dan halaman masuk orang tua. Orang tua juga melihat pemberitahuan singkat
+  sekali di portal.
+- **Retensi data kontak.** *Profil, Periode & Predikat → Privasi & retensi data*: nomor HP orang tua dan PIN portal milik siswa yang sudah
+  pindah/keluar/lulus lebih lama dari masa simpan (bawaan 12 bulan) bisa dihapus lewat tombol *Periksa*, atau otomatis tiap tanggal 2.
+  Identitas, nilai, dan rapor tidak pernah dihapus (arsip sekolah).
+

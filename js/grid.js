@@ -10,6 +10,7 @@ class SheetGrid {
   /**
    * opts.groups : [{label, span, cls}] baris header atas (opsional)
    * opts.cols   : [{key, label, sub, title, edit, cls(row), val(row), tampil(v,row)}]
+   *                v1.10.0: bisaEdit(row) → false = sel itu tidak bisa diisi; alasan(row) = pesan untuk guru
    * opts.rows   : array data baris
    * opts.onEdit : (perubahan [{row, col, value}]) => void
    * opts.onPilih: (row) => void   (saat baris aktif berganti)
@@ -47,7 +48,8 @@ class SheetGrid {
     const tampil = c.tampil ? c.tampil(v, row) : (v === null || v === undefined || v === '' ? '' : v);
     const extra = c.cls ? c.cls(row, v) : '';
     if (c.edit) {
-      const kosongC = (v === null || v === undefined || v === '') ? 'empty-cell' : '';
+      const bisa = !c.bisaEdit || c.bisaEdit(row);
+      const kosongC = bisa && (v === null || v === undefined || v === '') ? 'empty-cell' : '';
       return html`<td class="cell ${kosongC} ${extra}" data-ri="${ri}" data-ci="${ci}" role="gridcell"><span>${tampil}</span></td>`;
     }
     return html`<td class="${c.tdCls || ''} ${extra}" data-ri="${ri}" data-ci="${ci}">${c.raw ? raw(tampil) : tampil}</td>`;
@@ -100,6 +102,7 @@ class SheetGrid {
   mulaiEdit(awal) {
     const col = this.cols[this.c];
     if (!col || !col.edit || this.o.kunci || !this.rows[this.r]) return;
+    if (col.bisaEdit && !col.bisaEdit(this.rows[this.r])) { if (col.alasan) toast(col.alasan(this.rows[this.r]), 'warn'); return; }
     const td = this.td();
     const v = col.val ? col.val(this.rows[this.r]) : this.rows[this.r][col.key];
     this.editing = { r: this.r, c: this.c };
@@ -132,9 +135,14 @@ class SheetGrid {
   terapkan(list, dariUndo) {
     if (this.o.kunci) { toast('Nilai terkunci untuk periode ini.', 'warn'); this.refreshAll(); return; }
     const valid = [], riwayat = [];
+    let dilewati = 0, alasan = '';
     for (const x of list) {
       const col = this.cols[x.c], row = this.rows[x.r];
       if (!col || !col.edit || !row) continue;
+      if (col.bisaEdit && !col.bisaEdit(row)) {   // sel yang tidak bisa diisi dilewati (tempel/hapus satu blok tetap jalan untuk sel lain)
+        if (x.value !== null && x.value !== undefined && x.value !== '') { dilewati++; alasan = col.alasan ? col.alasan(row) : ''; }
+        continue;
+      }
       let v = x.value === '' || x.value === null || x.value === undefined ? null : x.value;
       if (v !== null) {
         if (col.validasi) { const hasil = col.validasi(v, row); if (hasil && hasil.error) { toast(hasil.error, 'err'); continue; } v = hasil ? hasil.value : v; }
@@ -144,6 +152,7 @@ class SheetGrid {
       riwayat.push({ r: x.r, c: x.c, lama: lama === undefined ? null : lama, baru: v });
       valid.push({ row, col, value: v, r: x.r });
     }
+    if (dilewati) toast(dilewati + ' sel dilewati. ' + alasan, 'warn');
     if (!valid.length) { list.forEach(x => this.refreshRow(x.r)); return; }
     if (!dariUndo) { this.undo.push(riwayat); if (this.undo.length > 100) this.undo.shift(); this.redo = []; }
     this.o.onEdit(valid);

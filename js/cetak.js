@@ -101,6 +101,42 @@ const Cetak = (() => {
         <tr><td colspan="3" class="l"><b>Rata-rata kelas</b></td>${lg.kolom.map(k => html`<td><b>${lg.rataKolom[k.id] === null ? '' : lg.rataKolom[k.id]}</b></td>`)}<td colspan="${rk ? 6 : 5}"></td></tr></tbody></table></div>`;
   }
 
+  /**
+   * v1.11.0 — Dokumen umum dari daftar blok (buku induk, surat keterangan pindah).
+   * Blok yang sama dibuat PDF oleh PDFRapor.dokumen, jadi pratinjau = cetak = PDF.
+   * dok: { sekolah, kertas, kop, kaki, blok: [{t:'kop'|'judul'|'sek'|'par'|'kecil'|'kv'|'tabel'|'ttd'|'spasi'|'halaman', ...}] }
+   */
+  function dokumen(dok) {
+    const halaman = [{ blok: [], kaki: dok.kaki }];
+    dok.blok.forEach(b => { if (b.t === 'halaman') halaman.push({ blok: [], kaki: b.kaki === undefined ? dok.kaki : b.kaki }); else halaman[halaman.length - 1].blok.push(b); });
+    const runs = b => b.runs || [{ t: b.teks || '', f: b.f || 'r' }];
+    const teks = rs => rs.map(r => { let x = r.f === 'b' ? html`<b>${r.t}</b>` : r.f === 'i' ? html`<i>${r.t}</i>` : html`${r.t}`; if (r.u) x = html`<u>${x}</u>`; return x; });
+    const ukur = v => typeof v !== 'number' ? '' : v <= 1 ? (v * 100).toFixed(1) + '%' : v + 'pt';
+    const sel = (c, kol, tag) => {
+      const o = c !== null && typeof c === 'object' ? c : { t: c };
+      const rata = o.rata || (tag === 'th' ? 'center' : (kol && kol.rata) || 'left');
+      const isi = o.runs ? teks(o.runs) : o.f === 'b' ? html`<b>${o.t === null || o.t === undefined ? '' : o.t}</b>` : (o.t === null || o.t === undefined ? '' : o.t);
+      return tag === 'th' ? html`<th style="text-align:${rata};white-space:pre-line">${isi}</th>`
+        : html`<td style="text-align:${rata};white-space:pre-line${o.bg ? ';background:#eee' : ''}${o.minH ? ';height:' + o.minH + 'pt' : ''}">${isi}</td>`;
+    };
+    const blok = b => {
+      if (b.t === 'kop') return kop(dok.sekolah, { kop: dok.kop || 'lengkap' });
+      if (b.t === 'judul') return html`<div class="rp-title" style="${b.garis ? 'text-decoration:underline;' : ''}${b.sub ? 'margin-bottom:2px' : ''}">${b.teks}</div>${b.sub ? html`<div style="text-align:center;margin-bottom:12px">${b.sub}</div>` : ''}`;
+      if (b.t === 'sek') return html`<div class="rp-sec">${b.teks}</div>`;
+      if (b.t === 'par') return html`<p style="text-align:${b.rata || 'justify'};margin:0 0 6px;white-space:pre-line;line-height:1.45">${teks(runs(b))}</p>`;
+      if (b.t === 'kecil') return html`<p style="font-size:8.5pt;font-style:italic;margin:2px 0 4px">${teks(runs(b))}</p>`;
+      if (b.t === 'kv') return html`<table class="rp-kv" style="margin:0 0 4px ${b.indent || 0}pt;font-size:${b.size || 11}pt"><tbody>${b.baris.map((r, i) => r[0] === null ? html`<tr><td colspan="4" style="height:5pt"></td></tr>`
+        : html`<tr>${b.nomor ? html`<td style="width:20pt">${typeof b.nomor === 'string' ? b.nomor : ''}${i + 1}.</td>` : ''}<td style="width:${b.lebarLabel || 170}pt">${r[0]}</td><td style="width:10pt">:</td><td>${Array.isArray(r[1]) ? teks(r[1]) : (r[1] === null || r[1] === undefined || r[1] === '' ? '-' : r[1])}</td></tr>`)}</tbody></table>`;
+      if (b.t === 'tabel') return html`<table class="rp-tbl" style="font-size:${b.size || 10.5}pt;margin-bottom:2px"><colgroup>${b.kolom.map(k => html`<col style="width:${ukur(k.lebar)}">`)}</colgroup>
+        ${b.kepala ? html`<thead><tr>${b.kepala.map(c => sel(c, null, 'th'))}</tr></thead>` : ''}<tbody>${b.baris.map(r => html`<tr>${r.map((c, i) => sel(c, b.kolom[i], 'td'))}</tr>`)}</tbody></table>`;
+      if (b.t === 'ttd') return html`<div class="rp-ttd" style="grid-template-columns:repeat(${b.kolom.length},1fr);font-size:${b.size || 11}pt;${b.jarak !== undefined ? 'margin-top:' + b.jarak + 'pt' : ''}">${b.kolom.map(k => !k ? html`<div></div>`
+        : html`<div><div>${k.atas.map((t, i) => html`${i ? html`<br>` : ''}${t || raw('&nbsp;')}`)}</div><div class="sp" style="${b.ruang ? 'height:' + b.ruang + 'pt' : ''}"></div>${k.kosong ? '( ................................ )' : html`<b><u>${k.nama || '................................'}</u></b>${k.nip !== undefined ? html`<br>NIP. ${k.nip || '-'}` : ''}`}</div>`)}</div>`;
+      if (b.t === 'spasi') return html`<div style="height:${b.pt || 10}pt"></div>`;
+      return '';
+    };
+    return html`${halaman.map(h => html`<div class="paper ${dok.kertas === 'F4' ? 'f4' : ''}">${h.blok.map(blok)}${h.kaki ? html`<div class="rp-foot"><span>${h.kaki}</span><span>RaporKilat SD</span></div>` : ''}</div>`)}`;
+  }
+
   /** Gambar semua QR [data-qr] di dalam elemen (pustaka dimuat bila perlu). */
   async function gambarQR(root) {
     const el = $$('[data-qr]', root);
@@ -128,5 +164,5 @@ const Cetak = (() => {
     st.textContent = `@media print { @page { size: ${ukuran} ${orientasi === 'landscape' && kertas !== 'F4L' ? 'landscape' : ''}; margin: 0; } }`;
     setTimeout(() => window.print(), 60);
   }
-  return { lembar, lembarIdentitas, leger, gambarQR, cetak, urlVerifikasi };
+  return { lembar, lembarIdentitas, leger, gambarQR, cetak, urlVerifikasi, dokumen, kop };
 })();

@@ -1,0 +1,27 @@
+# Uji otomatis RaporKilat SD
+
+Uji ini menjalankan kode server (`backend/`) di Node.js memakai emulator Google Apps Script (`emu.js`),
+dengan data contoh lengkap (6 kelas, 156 siswa). Tidak perlu akun Google dan tidak menyentuh data sekolah.
+
+| Berkas | Isi |
+| --- | --- |
+| `semua.js` | Menjalankan semuanya dan menulis ringkasan. Dipakai GitHub Actions. |
+| `test.js` | Uji dasar: masuk, sesi, nilai, rapor, persetujuan, portal orang tua (sejak v1.7.0). |
+| `test18.js` | Antrean simpan, deskripsi 1–3 TP, rapor beku, pemutakhiran dari v1.6/v1.7. |
+| `test19.js` | Pemantauan galat, laporan harian, cek ekskul, pemutakhiran dari v1.8. |
+| `test110.js` | Satu sumber rumus, remedial, catatan formatif, bobot, mapel per tingkat, label kokurikuler, pemutakhiran dari v1.9. |
+| `test111.js` | Aturan remedial di leger & rapor, buku induk, surat pindah, ekspor e-Rapor, privasi & retensi, isi PDF teks, pemutakhiran dari v1.10. |
+| `ui18.js` … `ui111.js` | Uji tampilan di Chromium (Playwright): aplikasi asli + server emulator. |
+| `lama/` | Kode server versi lama, untuk menguji pemasangan versi baru di atas database lama. |
+
+Menjalankan sendiri (perlu Node.js 20 atau lebih baru):
+
+```bash
+node build.js --cek          # app.min.js & backend/Hitung.gs sudah mutakhir?
+node uji/semua.js            # semua uji backend (±1 menit)
+npm install --no-save playwright@1.63.0 && npx playwright install chromium
+node uji/semua.js --ui       # ditambah uji tampilan
+```
+
+Satu berkas saja: `node uji/test111.js`. Tangkapan layar uji tampilan disimpan di folder sementara sistem
+(atau di `HASIL_UJI` bila diisi).

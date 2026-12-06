@@ -121,7 +121,6 @@ route('/kelas', {
 /* ============================================================
    KOKURIKULER 8 DIMENSI
    ============================================================ */
-const CAPAIAN = ['Sangat Baik', 'Baik', 'Cukup', 'Kurang'];
 route('/kokurikuler', {
   judul: 'Kokurikuler 8 Dimensi', shell: true, auth: 'staf',
   async render(view, p) {
@@ -162,10 +161,10 @@ route('/kokurikuler', {
         <div class="card"><div class="card-h"><div><h3>${keg.judul}</h3><div class="small muted">${keg.tema || ''} · ${keg.dimensi_ids.map(d => dim(d).nama).join(', ')}</div></div>
           ${!kunci ? html`<div class="row"><button class="btn sm ghost" data-ubah>${ic('edit', 'sm')}Ubah</button><button class="btn sm ghost" data-hapus>${ic('delete', 'sm err-t')}Hapus</button></div>` : ''}</div>
           <div class="tbl-wrap"><table class="tbl"><thead><tr><th class="c">No</th><th>Nama</th>${keg.dimensi_ids.map(d => html`<th style="min-width:150px">${dim(d).nama}
-            ${!kunci ? html`<select class="select mini" data-isisemua="${d}"><option value="">Isi semua…</option>${CAPAIAN.map(c => html`<option>${c}</option>`)}</select>` : ''}</th>`)}
+            ${!kunci ? html`<select class="select mini" data-isisemua="${d}"><option value="">Isi semua…</option>${labelKoku().map(c => html`<option>${c}</option>`)}</select>` : ''}</th>`)}
             <th style="min-width:260px">Catatan proses</th></tr></thead>
             <tbody>${kd.anggota.map(a => html`<tr data-aid="${a.id}"><td class="c muted">${a.no_absen}</td><td><b>${a.nama}</b></td>
-              ${keg.dimensi_ids.map(d => { const v = ((keg.nilai || {})[a.id] || {})[d] || ''; return html`<td><select class="select" data-d="${d}" ${dis}><option value="">–</option>${CAPAIAN.map(c => html`<option ${v === c ? raw('selected') : ''}>${c}</option>`)}</select></td>`; })}
+              ${keg.dimensi_ids.map(d => { const v = ((keg.nilai || {})[a.id] || {})[d] || ''; return html`<td><select class="select" data-d="${d}" ${dis}><option value="">–</option>${labelKoku().map(c => html`<option ${v === c ? raw('selected') : ''}>${c}</option>`)}</select></td>`; })}
               <td><input class="input" data-d="_catatan" value="${(keg.catatan || {})[a.id] || ''}" placeholder="Mis. Memimpin kelompok dengan baik" ${dis}></td></tr>`)}</tbody></table></div></div>
         <div class="card pad mt-12"><h3 class="row">${ic('auto_stories')}Pratinjau narasi rapor</h3><div class="col mt-12 small" data-narasi></div></div>`}`);
       if (keg) narasi(keg);
@@ -176,7 +175,7 @@ route('/kokurikuler', {
       mount(el, html`${kd.anggota.slice(0, 4).map(a => {
         const v = (keg.nilai || {})[a.id] || {}, grup = {};
         Object.keys(v).forEach(d => { (grup[v[d]] = grup[v[d]] || []).push(dim(d).nama); });
-        const bag = CAPAIAN.filter(c => grup[c]).map(c => c.toLowerCase() + ' pada dimensi ' + (grup[c].length > 1 ? grup[c].slice(0, -1).join(', ') + ' dan ' + grup[c].slice(-1) : grup[c][0]));
+        const bag = labelKoku().filter(c => grup[c]).map(c => c.toLowerCase() + ' pada dimensi ' + (grup[c].length > 1 ? grup[c].slice(0, -1).join(', ') + ' dan ' + grup[c].slice(-1) : grup[c][0]));
         const subj = ok ? 'Ananda ' + (a.panggilan || String(a.nama).split(' ')[0]) : 'Ananda';
         const t = bag.length ? subj + ' menunjukkan capaian ' + (bag.length > 1 ? bag.slice(0, -1).join('; ') + ', serta ' + bag.slice(-1) : bag[0]) + ' melalui kegiatan "' + keg.judul + '".' : '';
         const cat = (keg.catatan || {})[a.id];
@@ -315,7 +314,7 @@ async function tabLeger(isi, arg, p, rombel) {
           : html` ${lg.kelengkapan.masalah.slice(0, 6).join(' · ')}${lg.kelengkapan.masalah.length > 6 ? ' · …' : ''}`}</div></div>`
       : html`<div class="alert ok mb-12">${ic('task_alt')}<div><b>Semua nilai lengkap.</b> Leger siap diperiksa dan rapor siap diajukan.</div></div>`}
       <div class="card"><div class="toolbar" style="border-bottom:1px solid var(--line)"><b>Leger ${lg.jenis === 'STS' ? 'tengah semester' : 'akhir semester'}</b><span class="grow"></span>
-        <button class="btn sm ghost" data-xlsx>${ic('table_view', 'sm')}Unduh .xlsx</button><button class="btn sm ghost" data-cetak>${ic('print', 'sm')}Cetak leger</button></div>
+        <button class="btn sm ghost" data-xlsx>${ic('table_view', 'sm')}Unduh .xlsx</button><button class="btn sm ghost" data-erapor title="Satu berkas .xlsx berisi nilai, deskripsi capaian, kehadiran, ekskul & catatan, disusun per mapel untuk disalin ke aplikasi e-Rapor Kemendikdasmen">${ic('upload_file', 'sm')}Ekspor e-Rapor</button><button class="btn sm ghost" data-cetak>${ic('print', 'sm')}Cetak leger</button></div>
       <div class="tbl-wrap" style="max-height:calc(100vh - 330px)"><table class="tbl"><thead><tr><th class="c">No</th><th>Nama</th>${lg.kolom.map(k => html`<th class="c" title="${k.nama}">${k.singkatan}</th>`)}<th class="c">Jml</th><th class="c">Rata</th>${rk ? html`<th class="c">Rank</th>` : ''}<th class="c">S</th><th class="c">I</th><th class="c">A</th></tr></thead>
         <tbody>${lg.rows.map(r => html`<tr><td class="c muted">${r.no}</td><td><b>${r.nama}</b></td>${lg.kolom.map(k => { const v = r.nilai[k.id]; const low = v !== null && v !== undefined && kk[k.id] && v < kk[k.id]; return html`<td class="c num ${low ? 'err-t bold' : ''}">${v === null || v === undefined ? html`<span class="muted">–</span>` : v}</td>`; })}
           <td class="c num">${r.jumlah || ''}</td><td class="c num bold">${r.rata === null ? '–' : r.rata}</td>${rk ? html`<td class="c">${r.rank || ''}</td>` : ''}<td class="c">${r.sakit}</td><td class="c">${r.izin}</td><td class="c">${r.alpa}</td></tr>`)}
@@ -331,6 +330,8 @@ async function tabLeger(isi, arg, p, rombel) {
       lg.rows.forEach(r => rows.push([r.no, r.nisn || '', r.nama, ...lg.kolom.map(k => r.nilai[k.id] === undefined ? '' : r.nilai[k.id]), r.jumlah, r.rata, ...(rk ? [r.rank || ''] : []), r.sakit, r.izin, r.alpa]));
       XLSXLite.unduh(`Leger_${lg.rombel.nama}_${lg.jenis}.xlsx`, [{ nama: 'Leger', rows }]);
     };
+    const be = $('[data-erapor]', isi);
+    be.onclick = () => Arsip.eksporERapor(arg, be);   // v1.11.0
     $('[data-cetak]', isi).onclick = () => {
       const pa = $('[data-pa]', isi);
       mount(pa, html`<div class="paper-stage">${Cetak.leger(lg, S.pengaturan)}</div>`);

@@ -5,7 +5,7 @@
    ============================================================ */
 'use strict';
 
-const APP_VERSI = '1.9.0';
+const APP_VERSI = '1.11.0';
 
 /* ---------- Utilitas DOM & HTML aman ---------- */
 const $ = (s, el = document) => el.querySelector(s);
@@ -138,6 +138,20 @@ function jamID(s) {
 function initials(n) { return String(n || '?').replace(/[^A-Za-z\s]/g, '').split(/\s+/).filter(Boolean).slice(0, 2).map(x => x[0]).join('').toUpperCase() || '?'; }
 function debounce(fn, ms) { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; }
 function num(v) { if (v === '' || v === null || v === undefined) return null; const n = Number(String(v).replace(',', '.')); return isNaN(n) ? null : n; }
+/** v1.10.0: 4 label capaian kokurikuler (tertinggi → terendah) dari pengaturan sekolah. */
+function labelKoku() {
+  const l = String((S.pengaturan || {}).label_kokurikuler || '').split(',').map(x => x.trim()).filter(Boolean);
+  return l.length === 4 ? l : ['Sangat Baik', 'Baik', 'Cukup', 'Kurang'];
+}
+/** v1.10.0: mapel hanya untuk tingkat tertentu ("5,6"); kosong = semua tingkat. */
+/** v1.10.0: tingkat kelas sebuah mapel sebagai angka; kosong = semua tingkat ("5,6" yang terbaca Sheets sebagai 5.6 tetap benar). */
+function tingkatMapel(mp) { return String((mp && mp.tingkat_kelas) || '').split(/[^0-9]+/).filter(Boolean).map(Number); }
+function mapelUntukTingkat(mp, tingkat) {
+  const t = tingkatMapel(mp);
+  return !t.length || t.includes(Number(tingkat));
+}
+/** Nama yang dipakai js/hitung-inti.js (sama dengan num_ di backend Inti.gs). */
+function num_(v) { return num(v); }
 function fmt1(v) { return v === null || v === undefined || v === '' ? '–' : (Math.round(Number(v) * 10) / 10).toLocaleString('id-ID'); }
 const isTrue = v => v === true || v === 1 || /^(true|ya|y|1|aktif)$/i.test(String(v));
 const AGAMA = ['Islam', 'Kristen', 'Katolik', 'Hindu', 'Buddha', 'Konghucu'];
@@ -634,7 +648,7 @@ function ikatLihatSandi(btn, input) {
 function nilaiForm(root) {
   const o = {};
   $$('[name]', root).forEach(el => {
-    if (el.type === 'checkbox') { if (el.dataset.multi) { (o[el.name] = o[el.name] || []); if (el.checked) o[el.name].push(el.value); } else o[el.name] = el.checked; }
+    if (el.type === 'checkbox') { if (el.dataset.multi !== undefined) { (o[el.name] = o[el.name] || []); if (el.checked) o[el.name].push(el.value); } else o[el.name] = el.checked; }
     else if (el.type === 'radio') { if (el.checked) o[el.name] = el.value; }
     else o[el.name] = el.value;
   });
@@ -785,11 +799,12 @@ const Shell = (() => {
     if (S.peran('kepsek') || S.peran('operator')) {
       const n = (S.boot && S.boot.status || []).filter(s => s.periode_id === S.periodeId && s.status === 'diajukan').length;
       m.push({ grp: S.peran('kepsek') ? 'Kepala Sekolah' : 'Pemantauan', items: [
-        ['/persetujuan', 'verified', 'Review & Persetujuan', n], ['/monitoring', 'monitoring', 'Monitoring Guru & Kelas']] });
+        ['/persetujuan', 'verified', 'Review & Persetujuan', n], ['/monitoring', 'monitoring', 'Monitoring Guru & Kelas'],
+        ...(S.peran('operator') ? [] : [['/buku-induk', 'import_contacts', 'Buku Induk']])] });
     }
     if (S.peran('operator')) m.push({ grp: 'Administrasi', items: [
       ['/sekolah', 'apartment', 'Profil, Periode & Predikat'], ['/pengguna', 'badge', 'Pengguna & Peran'],
-      ['/siswa', 'school', 'Data Siswa'], ['/rombel', 'meeting_room', 'Rombel & Pengampu'],
+      ['/siswa', 'school', 'Data Siswa'], ['/buku-induk', 'import_contacts', 'Buku Induk'], ['/rombel', 'meeting_room', 'Rombel & Pengampu'],
       ['/mapel', 'menu_book', 'Mapel & Ekskul'], ['/kunci', 'lock_clock', 'Status & Kunci Rapor'],
       ['/migrasi', 'move_up', 'Migrasi dari Excel/Sheets']] });
     if (S.peran('operator') || S.peran('kepsek')) m[m.length - 1].items.push(['/audit', 'history', 'Audit Log']);

@@ -11,8 +11,8 @@ const BN = {
   /** Terapkan satu perubahan sel ke model lokal. */
   ubah(bn, ch) {
     const n = bn.nilai;
-    ['tp', 'lm', 'sts', 'sas'].forEach(k => { n[k] = n[k] || {}; });
-    if (ch.t === 'tp' || ch.t === 'lm') {
+    ['tp', 'rem', 'lm', 'sts', 'sas'].forEach(k => { n[k] = n[k] || {}; });
+    if (ch.t === 'tp' || ch.t === 'rem' || ch.t === 'lm') {
       n[ch.t][ch.a] = n[ch.t][ch.a] || {};
       if (ch.v === null) delete n[ch.t][ch.a][ch.k]; else n[ch.t][ch.a][ch.k] = ch.v;
     } else if (ch.v === null) delete n[ch.t][ch.a]; else n[ch.t][ch.a] = ch.v;
@@ -312,12 +312,16 @@ route('/nilai', {
     if (!p.alive()) return;
     const { daftar, mr } = mrAktif();
     if (!mr) return tanpaMapel(view, 'Grid Nilai TP & LM');
-    mount(view, html`${kepalaHalaman('Penilaian · Formatif & sumatif lingkup materi', 'Grid Nilai TP & LM', '', tabMapel('/nilai'))}
+    mount(view, html`${kepalaHalaman('Penilaian · Sumatif per TP & lingkup materi', 'Grid Nilai TP & LM', '', tabMapel('/nilai'))}
       ${ctxMapel(daftar, mr, html`<div class="field"><label>Progres input</label><div class="row isi" data-prog><span class="skel" style="width:120px;height:8px"></span></div></div><div class="field"><label>Terakhir disimpan</label><div class="row isi" data-terakhir></div></div>`)}
       <div data-isi>${skeleton(8)}</div>`);
     ikatPilihMr(view);
     let bn = null, grid = null, rowSel = null;
+    let mode = S.ctx.modeNilai === 'rem' ? 'rem' : 'awal';   // v1.10.0: 'awal' = nilai sumatif, 'rem' = nilai remedial
     const isi = () => $('[data-isi]', view);
+    const kktpMr = () => Number(bn.mr.kktp) || 0;
+    const awalTP = (r, t) => num(((bn.nilai.tp || {})[r.id] || {})[t.id]);
+    const perluRem = (r, t) => { const a = awalTP(r, t); return a !== null && kktpMr() && a < kktpMr(); };
 
     const kolom = () => {
       const cols = [
@@ -328,13 +332,26 @@ route('/nilai', {
       bn.lm.forEach((l, i) => {
         let span = 0;
         l.tp.forEach(t => {
-          cols.push({ label: raw(`<span class="tpk">TP ${esc(t.kode)}</span>`), sub: t.d, title: 'TP ' + t.kode + ': ' + t.d, edit: true, validasi: validasiNilai,
-            val: r => ((bn.nilai.tp || {})[r.id] || {})[t.id], t: 'tp', k: t.id,
-            cls: (r, v) => v !== undefined && v !== null && Number(v) < Number(bn.mr.kktp) ? 'low' : '' });
+          if (mode === 'rem') {
+            // v1.10.0: kolom remedial — hanya sel yang nilai awalnya di bawah KKTP yang bisa diisi
+            const kosongV = v => v === undefined || v === null || v === '';
+            cols.push({ label: raw(`<span class="tpk">TP ${esc(t.kode)}</span>`), sub: 'Remedial', title: 'Nilai remedial TP ' + t.kode + ': ' + t.d, edit: true, validasi: validasiNilai,
+              val: r => ((bn.nilai.rem || {})[r.id] || {})[t.id], t: 'rem', k: t.id,
+              bisaEdit: r => perluRem(r, t),
+              alasan: r => awalTP(r, t) === null ? 'Isi dulu nilai sumatif TP ' + t.kode + ' untuk ' + r.nama + '.' : 'Remedial hanya untuk nilai di bawah KKTP (' + kktpMr() + ').',
+              // sel yang perlu remedial tetapi belum diisi menampilkan nilai awalnya sebagai petunjuk
+              tampil: (v, r) => { const a = awalTP(r, t); return a === null ? '' : !perluRem(r, t) ? '✓' : kosongV(v) ? 'awal ' + fmt1(a) : v; },
+              cls: (r, v) => !perluRem(r, t) ? 'calc' : kosongV(v) ? 'perlu' : (Hitung.tpEfektif(bn, r.id, t.id) < kktpMr() ? 'low' : 'naik') });
+          } else {
+            cols.push({ label: raw(`<span class="tpk">TP ${esc(t.kode)}</span>`), sub: t.d, title: 'Sumatif TP ' + t.kode + ': ' + t.d, edit: true, validasi: validasiNilai,
+              val: r => ((bn.nilai.tp || {})[r.id] || {})[t.id], t: 'tp', k: t.id,
+              tampil: (v, r) => { if (v === undefined || v === null || v === '') return ''; const e = Hitung.tpEfektif(bn, r.id, t.id); return e !== null && e !== Number(v) ? v + ' → ' + fmt1(e) : v; },
+              cls: (r, v) => v === undefined || v === null || v === '' ? '' : Hitung.tpEfektif(bn, r.id, t.id) < kktpMr() ? 'low' : Number(v) < kktpMr() ? 'naik' : '' });
+          }
           span++;
         });
-        if (tampilLM) { cols.push({ label: 'S.LM', title: 'Sumatif lingkup materi ' + l.nama, edit: true, validasi: validasiNilai, val: r => ((bn.nilai.lm || {})[r.id] || {})[l.id], t: 'lm', k: l.id }); span++; }
-        cols.push({ label: 'Rata', title: 'Rata-rata TP lingkup materi', tdCls: 'calc', val: r => Hitung.rataLMSiswa(bn, r.id, l.id), tampil: v => v === null ? '–' : fmt1(v) });
+        if (tampilLM && mode !== 'rem') { cols.push({ label: 'S.LM', title: 'Sumatif lingkup materi ' + l.nama, edit: true, validasi: validasiNilai, val: r => ((bn.nilai.lm || {})[r.id] || {})[l.id], t: 'lm', k: l.id }); span++; }
+        cols.push({ label: 'Rata', title: 'Rata-rata TP lingkup materi (setelah remedial)', tdCls: 'calc', val: r => Hitung.rataLMSiswa(bn, r.id, l.id), tampil: v => v === null ? '–' : fmt1(v) });
         groups.push({ label: 'LM ' + (i + 1) + ': ' + l.nama, span: span + 1, cls: 'lmh', title: l.nama });
       });
       cols.push({ label: 'NA', title: 'Nilai akhir (rumus bobot)', tdCls: 'na', val: r => Hitung.siswa(bn, bn.mr, r.id, Hitung.opsi(r)).na,
@@ -344,6 +361,7 @@ route('/nilai', {
       cols.push({ label: 'Status', raw: true, val: r => r, tampil: (v, r) => {
         const h = Hitung.siswa(bn, bn.mr, r.id, Hitung.opsi(r));
         if (h.tpTerisi < h.tpTotal) return `<span class="xs err-t">Kurang ${h.tpTotal - h.tpTerisi} TP</span>`;
+        if (h.tpRemedial > h.remedialDiisi) return `<span class="xs err-t">${h.tpRemedial - h.remedialDiisi} TP perlu remedial</span>`;
         if (h.tuntas === false) return '<span class="xs err-t">Perlu remedial</span>';
         return h.manual ? '<span class="xs warn-t">Deskripsi manual</span>' : '<span class="xs ok-t">Siap</span>';
       } });
@@ -364,7 +382,9 @@ route('/nilai', {
     const panel = () => {
       const sp = $('[data-panel]', view);
       if (!sp) return;
-      mount(sp, panelDeskripsi(bn, bn.mr, rowSel));
+      mount(sp, html`${panelDeskripsi(bn, bn.mr, rowSel)}${panelFormatif(bn, rowSel)}`);
+      const sf = $('[data-simpan-formatif]', sp);
+      if (sf) sf.onclick = () => simpanFormatif(bn, rowSel, sp);
       const u = $('[data-ubah-desk]', sp), rs = $('[data-reset-desk]', sp);
       if (u) u.onclick = () => ubahDeskripsi(bn, bn.mr, rowSel, () => { panel(); grid.refreshAll(); });
       if (rs) rs.onclick = () => resetDeskripsi(bn, bn.mr, rowSel, () => { panel(); grid.refreshAll(); });
@@ -374,10 +394,14 @@ route('/nilai', {
         mount(isi(), html`${barisKunci(bn)}${kosong('checklist', 'Belum ada TP untuk mapel ini', 'Isi lingkup materi & tujuan pembelajaran terlebih dahulu.', html`<a class="btn primary" href="#/tp">${ic('add', 'sm')}Isi TP sekarang</a>`)}`);
         progres(); return;
       }
-      mount(isi(), html`${barisKunci(bn)}
+      const jmlRem = bn.siswa.reduce((s, r) => s + bn.lm.reduce((x, l) => x + l.tp.filter(t => perluRem(r, t)).length, 0), 0);
+      mount(isi(), html`${barisKunci(bn)}${infoSumatif()}
         <div class="split mt-12"><div class="card" style="overflow:hidden">
           <div class="toolbar" style="border-bottom:1px solid var(--line)">
-            <span class="badge info">${ic('keyboard', 'sm')}Panah / Enter / Tab pindah sel · ketik angka langsung · Ctrl+V tempel dari Excel</span>
+            <div class="seg" data-mode role="group" aria-label="Jenis nilai"><button class="${mode === 'awal' ? 'on' : ''}" data-v="awal" aria-pressed="${mode === 'awal'}">Nilai sumatif</button><button class="${mode === 'rem' ? 'on' : ''}" data-v="rem" aria-pressed="${mode === 'rem'}">Remedial${jmlRem ? html` <span class="badge err">${jmlRem}</span>` : ''}</button></div>
+            ${mode === 'rem'
+              ? html`<span class="badge warn">${ic('info', 'sm')}Isi nilai remedial untuk sel bertanda. Nilai awal tetap tersimpan. Aturan: ${ATURAN_REMEDIAL[(S.pengaturan || {}).aturan_remedial || 'kktp']}</span>`
+              : html`<span class="badge info">${ic('keyboard', 'sm')}Panah / Enter / Tab pindah sel · ketik angka langsung · Ctrl+V tempel dari Excel</span>`}
             <span class="grow"></span>
             <input class="input" style="max-width:220px" placeholder="Cari siswa / NISN" data-cari>
             <button class="btn sm ghost" data-unduh>${ic('download', 'sm')}Template .xlsx</button>
@@ -394,12 +418,24 @@ route('/nilai', {
       grid = new SheetGrid($('[data-grid]', view), {
         groups, cols, rows: bn.siswa, kunci: !bn.bisaTulis || bn.kunciSAS,
         onEdit: list => {
-          BN.kirim(bn, list.map(x => ({ t: x.col.t, a: x.row.id, k: x.col.k, v: x.value })), () => {});
-          progres(); if (list.some(x => x.row === rowSel)) panel();
+          // v1.10.0: remedial hanya untuk TP yang nilai awalnya di bawah KKTP
+          const boleh = list.filter(x => x.col.t !== 'rem' || perluRem(x.row, { id: x.col.k }));
+          if (boleh.length < list.length) { toast((list.length - boleh.length) + ' sel dilewati: remedial hanya untuk nilai di bawah KKTP (' + kktpMr() + ').', 'warn'); grid.refreshAll(); }
+          if (!boleh.length) return;
+          BN.kirim(bn, boleh.map(x => ({ t: x.col.t, a: x.row.id, k: x.col.k, v: x.value })), () => {});
+          progres(); if (boleh.some(x => x.row === rowSel)) panel();
+          if (mode === 'rem') boleh.forEach(x => { const i = bn.siswa.indexOf(x.row); if (i > -1) grid.refreshRow(i); });
         },
         onPilih: row => { rowSel = row; panel(); }
       });
       grid.r = Math.max(0, bn.siswa.indexOf(rowSel)); grid.paint();
+      $('[data-mode]', view).onclick = e => {
+        const b = e.target.closest('button[data-v]');
+        if (!b || b.dataset.v === mode) return;
+        mode = b.dataset.v; S.ctx.modeNilai = mode; S.simpanCtx(); gambar();
+      };
+      const tInfo = $('[data-tutup-info-sumatif]', view);
+      if (tInfo) tInfo.onclick = () => { LS.set('rk:info-sumatif', 1); tInfo.closest('.alert').remove(); };
       $('[data-cari]', view).oninput = debounce(e => {
         const q = e.target.value.toLowerCase().trim();
         $$('tbody tr', $('[data-grid]', view)).forEach(tr => { const r = bn.siswa[+tr.dataset.ri]; tr.style.display = !q || (r.nama + ' ' + (r.nisn || '')).toLowerCase().includes(q) ? '' : 'none'; });
@@ -411,7 +447,7 @@ route('/nilai', {
     };
     await BN.muat(mr.id, d => {
       if (!p.alive()) return;
-      const sama = bn && grid && JSON.stringify(bn.lm) === JSON.stringify(d.lm) && bn.siswa.length === d.siswa.length && bn.kunciSAS === d.kunciSAS;
+      const sama = bn && grid && JSON.stringify(bn.lm) === JSON.stringify(d.lm) && bn.siswa.length === d.siswa.length && bn.kunciSAS === d.kunciSAS && JSON.stringify(bn.mr) === JSON.stringify(d.mr);
       bn = d;
       { const t = $('[data-terakhir]', view); if (t) mount(t, infoTerakhir(bn)); }
       if (sama) { grid.o.rows = bn.siswa; grid.refreshAll(); progres(); panel(); }
@@ -419,6 +455,37 @@ route('/nilai', {
     });
   }
 });
+
+/* ---------- v1.10.0: sumatif vs formatif, aturan remedial, catatan formatif ---------- */
+const ATURAN_REMEDIAL = {
+  kktp: 'nilai tertinggi, hasil remedial paling tinggi sebesar KKTP',
+  tertinggi: 'nilai tertinggi antara awal dan remedial',
+  rata: 'rata-rata nilai awal dan remedial (tidak pernah menurunkan nilai)'
+};
+function infoSumatif() {
+  if (LS.get('rk:info-sumatif')) return '';
+  return html`<div class="alert mt-12">${ic('lightbulb')}<div class="grow"><b>Isi nilai sumatif di sini.</b> Nilai rapor berasal dari asesmen sumatif: tes atau tugas di akhir satu TP atau satu lingkup materi.
+    Nilai latihan harian (formatif) tidak perlu dimasukkan. Bila ingin mencatat umpan balik, pakai <b>Catatan formatif</b> di panel kanan; catatan itu tidak masuk nilai atau rapor.</div>
+    <button class="btn icon sm ghost" data-tutup-info-sumatif aria-label="Tutup penjelasan">${ic('close', 'sm')}</button></div>`;
+}
+function panelFormatif(bn, row) {
+  if (!row) return '';
+  const isi = (bn.catatan || {})[row.id] || '';
+  const bisa = bn.bisaTulis;
+  return html`<div class="card mt-12"><div class="card-h"><h3>${ic('sticky_note_2')}Catatan formatif</h3><span class="badge">Tidak masuk rapor</span></div>
+    <div class="pad col gap-8"><label class="sr-only" for="catatan-formatif">Catatan formatif ${row.nama}</label>
+      <textarea class="textarea" id="catatan-formatif" rows="3" maxlength="500" ${bisa ? '' : raw('readonly')} placeholder="Mis. sudah lancar membaca, perlu latihan menulis huruf sambung.">${isi}</textarea>
+      ${bisa ? html`<div class="row between"><span class="xs muted">Hanya terlihat oleh guru, wali kelas, dan operator.</span><button class="btn sm" data-simpan-formatif>${ic('save', 'sm')}Simpan catatan</button></div>` : ''}</div></div>`;
+}
+async function simpanFormatif(bn, row, sp) {
+  const b = $('[data-simpan-formatif]', sp), teks = $('#catatan-formatif', sp).value;
+  b.classList.add('busy');
+  try {
+    const r = await API.call('simpanCatatanFormatif', { mr_id: bn.mr.id, periode_id: S.periodeId, anggota_id: row.id, teks });
+    bn.catatan = r.catatan; bn.updated_at = r.updated_at; BN.simpanCache(bn);
+    toast('Catatan formatif disimpan.', 'ok');
+  } catch (e) { toast(e.message, 'err'); } finally { b.classList.remove('busy'); }
+}
 
 /* ---------- Template & impor nilai via .xlsx ---------- */
 async function templateNilai(bn) {
@@ -465,6 +532,14 @@ async function imporNilai(bn, grid, selesai) {
 /* ============================================================
    NILAI SUMATIF (STS/SAS) & NILAI AKHIR
    ============================================================ */
+/** v1.10.0: pilihan bobot siap pakai (TP, LM, SAS). */
+const PRESET_BOBOT = [
+  { b: '1,0,1', label: 'Sumatif TP + SAS (1 : 0 : 1)', ket: 'Rerata sumatif TP dan SAS sama besar; S.LM tidak dipakai' },
+  { b: '1,1,1', label: 'TP + LM + SAS (1 : 1 : 1)', ket: 'Bobot bawaan versi lama' },
+  { b: '1,0,2', label: 'TP + SAS ganda (1 : 0 : 2)', ket: 'SAS dua kali lebih besar' },
+  { b: '0,1,1', label: 'Sumatif LM + SAS (0 : 1 : 1)', ket: 'Hanya sumatif lingkup materi dan SAS' }
+];
+
 route('/sumatif', {
   judul: 'Nilai Sumatif', shell: true, auth: 'staf',
   async render(view, p) {
@@ -544,7 +619,9 @@ route('/sumatif', {
       if (bb) bb.onclick = async () => {
         const v = await modal({ judul: 'Bobot & KKTP — ' + B.mapel(bn.mr.mapel_id).nama + ' ' + bn.rombel.nama, isi: html`<div class="form-grid">
           ${[['bobot_tp', 'Bobot rerata TP'], ['bobot_lm', 'Bobot rerata LM'], ['bobot_as', 'Bobot SAS'], ['kktp', 'KKTP (0–100)']].map(b => html`<div class="field"><label>${b[1]}</label><input class="input" type="number" min="0" max="${b[0] === 'kktp' ? 100 : 10}" step="0.5" name="${b[0]}" value="${bn.mr[b[0]]}"></div>`)}</div>
-          <p class="small muted mt-12">Isi bobot 0 untuk mengabaikan komponen. Contoh umum: TP 1, LM 1, SAS 2.</p>`,
+          <div class="lbl mt-12">Pilihan siap pakai</div><div class="row wrap gap-8 mt-8">${PRESET_BOBOT.map(p => html`<button type="button" class="btn sm ghost" data-preset="${p.b}" title="${p.ket}">${p.label}</button>`)}</div>
+          <p class="small muted mt-12">Isi bobot 0 untuk mengabaikan komponen. "Sumatif TP + SAS" disarankan bila S.LM tidak dipakai, agar materi yang sama tidak terhitung dua kali.</p>`,
+          onBuka: bg => { bg.addEventListener('click', e => { const b = e.target.closest('[data-preset]'); if (!b) return; b.dataset.preset.split(',').forEach((v, i) => { $(`[name=${['bobot_tp', 'bobot_lm', 'bobot_as'][i]}]`, bg).value = v; }); }); },
           aksi: [{ label: 'Batal', kelas: 'ghost', nilai: null }, { label: 'Simpan', kelas: 'primary', onClick: bg => API.call('simpanBobot', Object.assign({ mr_id: bn.mr.id, periode_id: S.periodeId }, nilaiForm(bg))) }] });
         if (v) {
           bn.mr = v; BN.simpanCache(bn);
