@@ -37,7 +37,7 @@ if (BACKEND) {
   });
   ['test.js', 'test18.js', 'test19.js', 'test110.js', 'test111.js'].forEach(f => langkah('Uji ' + f, () => jalankan(f)));
 }
-if (UI) ['ui18.js', 'ui19.js', 'ui110.js', 'ui111.js'].forEach(f => langkah('Uji tampilan ' + f, () => jalankan(f)));
+if (UI) ['ui18.js', 'ui19.js', 'ui110.js', 'ui111.js', 'ui112.js'].forEach(f => langkah('Uji tampilan ' + f, () => jalankan(f)));
 
 const gagal = hasil.filter(h => !h.ok);
 console.log('\n================ RINGKASAN ================');

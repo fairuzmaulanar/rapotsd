@@ -59,7 +59,7 @@ function tabMapel(kini) {
 function infoTerakhir(bn) {
   if (!bn || !bn.updated_at) return html`<span class="xs muted">Belum pernah disimpan</span>`;
   const d = new Date(bn.updated_at), hariIni = new Date().toDateString() === d.toDateString();
-  const kapan = (hariIni ? 'hari ini ' : tglID(String(bn.updated_at).slice(0, 10)) + ' ') + jamID(bn.updated_at);
+  const kapan = (hariIni ? 'hari ini ' : '') + jamID(bn.updated_at);   // v1.12: jamID sudah memuat tanggal bila bukan hari ini
   const oleh = bn.updated_by || '';
   const orangLain = oleh && oleh !== S.user.nama;
   return orangLain
@@ -144,7 +144,7 @@ function isiBeranda(d) {
         <div class="row wrap"><a class="btn sm" href="#/kelas" data-rb="${r.id}">Absensi & catatan</a><a class="btn sm" href="#/kokurikuler" data-rb="${r.id}">Kokurikuler</a><a class="btn sm primary" href="#/rapor" data-rb="${r.id}">Leger & rapor</a></div></div>`)}</div></div>` : ''}
     ${mrSaya.length ? html`<div class="card pad mb-12"><h3 class="row">${ic('grid_on')}Mapel yang saya ampu</h3><div class="mcards mt-12">${mrSaya.map(kartuMr)}</div></div>` : ''}
     ${admin ? html`<div class="card"><div class="card-h"><h3>${ic('monitoring')}Progres per rombel</h3><a class="btn sm ghost" href="#/monitoring">Detail</a></div>
-      <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Rombel</th><th>Wali kelas</th><th class="c">Siswa</th><th style="min-width:160px">Progres nilai</th><th class="c">Rata NA</th><th>Status rapor</th></tr></thead>
+      <div class="tbl-wrap"><table class="tbl kartu-hp"><thead><tr><th>Rombel</th><th>Wali kelas</th><th class="c">Siswa</th><th style="min-width:160px">Progres nilai</th><th class="c">Rata NA</th><th>Status rapor</th></tr></thead>
       <tbody>${d.rombel.map(r => html`<tr><td><b>Kelas ${r.nama}</b> <span class="badge">Fase ${r.fase}</span></td><td>${B.user(r.wali_id).nama || html`<span class="err-t small">Belum ditetapkan</span>`}</td>
         <td class="c">${r.jumlah}</td><td><div class="row"><div class="bar grow"><i style="width:${r.persen}%"></i></div><span class="small bold">${r.persen}%</span></div></td>
         <td class="c">${fmt1(r.rata)}</td><td>${badgeAktif(r)}</td></tr>`)}</tbody></table></div>
@@ -185,14 +185,14 @@ route('/tp', {
       const jmlTP = lm.reduce((s, l) => s + l.tp.length, 0);
       mount(isi(), html`${barisKunci(bn)}
         <div class="col gap-12 mt-12">${lm.map((l, i) => html`<div class="card" data-lm="${i}">
-          <div class="card-h"><div class="row grow"><span class="tag-lm">LM ${i + 1}</span>
+          <div class="card-h lm-h"><div class="row grow"><span class="tag-lm">LM ${i + 1}</span>
             <input class="input" style="max-width:520px" data-f="nama" value="${l.nama}" placeholder="Nama lingkup materi, mis. Bilangan Cacah" ${kunci ? raw('disabled') : ''}></div>
             ${kunci ? '' : html`<div class="row"><button class="btn icon sm ghost" data-a="naik" title="Naikkan" ${i === 0 ? raw('disabled') : ''}>${ic('arrow_upward', 'sm')}</button>
             <button class="btn icon sm ghost" data-a="turun" title="Turunkan" ${i === lm.length - 1 ? raw('disabled') : ''}>${ic('arrow_downward', 'sm')}</button>
             <button class="btn icon sm ghost" data-a="hapusLM" title="Hapus lingkup materi">${ic('delete', 'sm err-t')}</button></div>`}</div>
           <div class="pad col">${l.tp.map((t, j) => html`<div class="row" data-tp="${j}" style="align-items:flex-start">
             <input class="input" style="width:72px" data-f="kode" value="${t.kode || (i + 1) + '.' + (j + 1)}" title="Kode TP" ${kunci ? raw('disabled') : ''}>
-            <textarea class="textarea grow" style="min-height:40px" rows="1" data-f="d" placeholder="Contoh: Membaca dan menulis bilangan cacah sampai 10.000" ${kunci ? raw('disabled') : ''}>${t.d}</textarea>
+            <textarea class="textarea grow tp-d" rows="1" data-f="d" placeholder="Contoh: Membaca dan menulis bilangan cacah sampai 10.000" ${kunci ? raw('disabled') : ''}>${t.d}</textarea>
             ${kunci ? '' : html`<button class="btn icon sm ghost" data-a="hapusTP" title="Hapus TP">${ic('close', 'sm')}</button>`}</div>`)}
             ${kunci ? '' : html`<button class="btn sm ghost" data-a="tambahTP" style="align-self:flex-start">${ic('add', 'sm')}Tambah TP</button>`}</div></div>`)}
           ${!lm.length ? kosong('checklist', 'Belum ada lingkup materi', 'Tambahkan lingkup materi dan TP, salin dari kelas lain, atau tempel daftar TP.') : ''}</div>
@@ -401,7 +401,7 @@ route('/nilai', {
             <div class="seg" data-mode role="group" aria-label="Jenis nilai"><button class="${mode === 'awal' ? 'on' : ''}" data-v="awal" aria-pressed="${mode === 'awal'}">Nilai sumatif</button><button class="${mode === 'rem' ? 'on' : ''}" data-v="rem" aria-pressed="${mode === 'rem'}">Remedial${jmlRem ? html` <span class="badge err">${jmlRem}</span>` : ''}</button></div>
             ${mode === 'rem'
               ? html`<span class="badge warn">${ic('info', 'sm')}Isi nilai remedial untuk sel bertanda. Nilai awal tetap tersimpan. Aturan: ${ATURAN_REMEDIAL[(S.pengaturan || {}).aturan_remedial || 'kktp']}</span>`
-              : html`<span class="badge info">${ic('keyboard', 'sm')}Panah / Enter / Tab pindah sel · ketik angka langsung · Ctrl+V tempel dari Excel</span>`}
+              : html`<span class="badge info pintasan">${ic('keyboard', 'sm')}Panah / Enter / Tab pindah sel · ketik angka langsung · Ctrl+V tempel dari Excel</span>`}
             <span class="grow"></span>
             <input class="input" style="max-width:220px" placeholder="Cari siswa / NISN" data-cari>
             <button class="btn sm ghost" data-unduh>${ic('download', 'sm')}Template .xlsx</button>
@@ -410,7 +410,7 @@ route('/nilai', {
           <div data-grid></div>
           <div class="toolbar small muted" style="border-top:1px solid var(--line);justify-content:space-between" data-foot></div></div>
           <div class="side-panel" data-panel></div></div>
-        <div class="actionbar"><div class="row wrap small muted"><span class="bold" style="color:var(--ink)">${ic('keyboard_command_key', 'sm')} Pintasan:</span>
+        <div class="actionbar"><div class="row wrap small muted pintasan"><span class="bold" style="color:var(--ink)">${ic('keyboard_command_key', 'sm')} Pintasan:</span>
           <kbd>Enter/Tab</kbd> pindah <kbd>Ctrl+V</kbd> tempel <kbd>Ctrl+Z</kbd> batal <kbd>Del</kbd> hapus <kbd>Esc</kbd> batalkan ketikan</div>
           <a class="btn primary" href="#/sumatif">Lanjut ke Nilai Sumatif ${ic('arrow_forward', 'sm')}</a></div>`);
       const { cols, groups } = kolom();
@@ -584,12 +584,12 @@ route('/sumatif', {
       mount(isi(), html`${barisKunci(bn)}
         <div class="card pad mt-12"><div class="row between wrap"><h3 class="row">${ic('functions')}Rumus & bobot nilai akhir</h3>
           ${bn.bisaTulis && !bn.kunciSAS ? html`<button class="btn sm ghost" data-bobot>${ic('tune', 'sm')}Sesuaikan bobot & KKTP</button>` : ''}</div>
-          <div class="grid3 mt-12" style="grid-template-columns:2fr 1fr 1fr 1fr">
+          <div class="rumus-grid mt-12">
             <div class="card pad" style="box-shadow:none;background:var(--surface-2)"><div class="lbl">Rumus NA</div><div class="mono small pri-t bold mt-8">NA = (Rerata TP × b_TP + Rerata LM × b_LM + SAS × b_AS) ÷ Σ bobot terisi</div></div>
-            ${[['bobot_tp', 'Bobot TP'], ['bobot_lm', 'Bobot LM'], ['bobot_as', 'Bobot SAS']].map(b => html`<div class="card pad center" style="box-shadow:none;background:var(--surface-2)"><div class="lbl">${b[1]}</div><div style="font-size:1.375rem;font-weight:700" class="mt-8">${bn.mr[b[0]]}</div><div class="xs muted">${persen(b[0])}%</div></div>`)}</div>
+            ${[['bobot_tp', 'Bobot TP'], ['bobot_lm', 'Bobot LM'], ['bobot_as', 'Bobot SAS']].map(b => html`<div class="card pad center bobot-k" style="box-shadow:none;background:var(--surface-2)"><div class="lbl">${b[1]}</div><div class="bobot-v"><b>${bn.mr[b[0]]}</b><span class="xs muted">${persen(b[0])}%</span></div></div>`)}</div>
           <p class="xs muted mt-8">Komponen yang belum diisi tidak dihitung (bobotnya ikut diabaikan). Nilai STS dipakai untuk rapor tengah semester bersama rerata TP.</p></div>
         <div class="split mt-12"><div class="card" style="overflow:hidden"><div class="toolbar" style="border-bottom:1px solid var(--line)">
-          <span class="badge info">${ic('keyboard', 'sm')}Tempel kolom STS/SAS langsung dari Excel</span><span class="grow"></span>
+          <span class="badge info pintasan">${ic('keyboard', 'sm')}Tempel kolom STS/SAS langsung dari Excel</span><span class="grow"></span>
           <button class="btn sm ghost" data-ekspor>${ic('file_download', 'sm')}Ekspor rekap .xlsx</button></div><div data-grid></div></div>
           <div class="side-panel" data-stat></div></div>`);
       grid = new SheetGrid($('[data-grid]', view), {
@@ -660,7 +660,7 @@ route('/deskripsi', {
       const rows = bn.siswa.map(r => ({ r, h: Hitung.siswa(bn, bn.mr, r.id, Hitung.opsi(r)) }))
         .filter(x => filter === 'semua' || (filter === 'manual' ? x.h.manual : !x.h.lengkap));
       const bisa = bn.bisaTulis && !bn.kunciSAS;
-      mount($('[data-isi]', view), html`${barisKunci(bn)}<div class="card mt-12"><div class="tbl-wrap"><table class="tbl">
+      mount($('[data-isi]', view), html`${barisKunci(bn)}<div class="card mt-12"><div class="tbl-wrap"><table class="tbl kartu-hp">
         <thead><tr><th class="c">No</th><th>Nama</th><th class="c">NA</th><th>Predikat</th><th style="min-width:360px">Deskripsi capaian kompetensi</th><th></th></tr></thead>
         <tbody>${rows.map(({ r, h }) => html`<tr><td class="c muted">${r.no_absen}</td><td><b>${r.nama}</b><div class="xs muted">${r.nisn || ''}</div></td>
           <td class="c"><span class="score ${h.tuntas === false ? 'err' : ''}" style="font-size:0.875rem">${h.na === null ? '–' : h.na}</span></td>

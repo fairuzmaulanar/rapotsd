@@ -71,7 +71,7 @@ route('/sekolah', {
           <div class="alert small">${ic('info', 'sm')}<div>Yang dihapus hanya <b>nomor HP orang tua</b> dan <b>PIN portal orang tua</b> milik siswa yang sudah pindah, keluar, atau lulus lebih lama dari masa simpan. Identitas, nilai, dan rapor tetap disimpan karena termasuk arsip sekolah (buku induk).</div></div>
           <div><button class="btn ghost sm" type="button" data-retensi-cek>${ic('manage_search', 'sm')}Periksa data yang lewat masa simpan</button></div><div data-retensi-hasil></div></div></form></div>
       <div class="col gap-16"><div class="card"><div class="card-h"><h3>${ic('event')}Tahun ajaran & semester</h3><button class="btn sm primary" data-periode-baru>${ic('add', 'sm')}Periode baru</button></div>
-        <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Tahun ajaran</th><th>Semester</th><th>Tgl rapor STS / SAS</th><th>Status</th><th></th></tr></thead>
+        <div class="tbl-wrap"><table class="tbl kartu-hp"><thead><tr><th>Tahun ajaran</th><th>Semester</th><th>Tgl rapor STS / SAS</th><th>Status</th><th></th></tr></thead>
         <tbody>${sortBy(S.boot.periode, x => x.tahun_ajaran + x.semester).reverse().map(x => html`<tr><td><b>${x.tahun_ajaran}</b></td><td>${x.semester}</td><td class="small">${tglID(x.tgl_rapor_sts) || '–'} / ${tglID(x.tgl_rapor_sas) || '–'}</td>
           <td>${isTrue(x.aktif) ? html`<span class="badge ok">Aktif</span>` : html`<span class="badge">Arsip</span>`}</td><td class="right"><button class="btn sm ghost" data-periode="${x.id}" title="Ubah periode" aria-label="Ubah periode ${x.tahun_ajaran} semester ${x.semester}">${ic('edit', 'sm')}</button></td></tr>`)}</tbody></table></div></div>
         <div class="card"><div class="card-h"><h3>${ic('military_tech')}Predikat & kalimat deskripsi</h3><button class="btn sm primary" data-simpan-pred>${ic('save', 'sm')}Simpan</button></div>
@@ -213,7 +213,7 @@ route('/pengguna', {
     if (!p.alive()) return;
     const gambar = () => {
       const rb = B.rombelTA();
-      mount($('[data-isi]', view), html`<div class="card"><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Nama</th><th>Email</th><th>NIP</th><th>Peran</th><th>Tugas</th><th>Status</th><th></th></tr></thead>
+      mount($('[data-isi]', view), html`<div class="card"><div class="tbl-wrap"><table class="tbl kartu-hp"><thead><tr><th>Nama</th><th>Email</th><th>NIP</th><th>Peran</th><th>Tugas</th><th>Status</th><th></th></tr></thead>
         <tbody>${sortBy(S.boot.pengguna, u => u.nama).map(u => { const wali = rb.filter(r => r.wali_id === u.id).map(r => r.nama); const mp = S.boot.mapelRombel.filter(m => m.guru_id === u.id).length;
           return html`<tr><td><b>${u.nama}</b></td><td class="small">${u.email}</td><td class="small mono">${u.nip || '–'}</td>
           <td>${u.peran.map(x => html`<span class="badge ${x === 'operator' ? 'dark' : x === 'kepsek' ? 'pri' : ''}">${{ operator: 'Operator', guru: 'Guru', kepsek: 'Kepala sekolah' }[x] || x}</span> `)}</td>
@@ -304,7 +304,7 @@ route('/siswa', {
     const gambar = () => {
       const t = data.filter(s => (!q || (s.nama + ' ' + s.nisn + ' ' + s.nis).toLowerCase().includes(q)) && (!fKelas || (fKelas === '~' ? (s.status || 'aktif') !== 'aktif' : fKelas === '-' ? !s.rombel_id && (s.status || 'aktif') === 'aktif' : s.rombel_id === fKelas)));
       $('[data-jml]', view).textContent = t.length + ' siswa' + (pilih.size ? ' · ' + pilih.size + ' dipilih' : '');
-      mount($('[data-isi]', view), html`<div class="tbl-wrap" style="max-height:calc(100vh - 290px)"><table class="tbl"><thead><tr><th class="c"><input type="checkbox" data-semua aria-label="Pilih semua"></th><th>Nama</th><th>NISN / NIS</th><th class="c">L/P</th><th>Agama</th><th>Kelas</th><th>Orang tua</th><th class="c">PIN</th><th></th></tr></thead>
+      mount($('[data-isi]', view), html`<div class="tbl-wrap" style="max-height:calc(100vh - 290px)"><table class="tbl kartu-hp"><thead><tr><th class="c"><input type="checkbox" data-semua aria-label="Pilih semua"></th><th>Nama</th><th>NISN / NIS</th><th class="c">L/P</th><th>Agama</th><th>Kelas</th><th>Orang tua</th><th class="c">PIN</th><th></th></tr></thead>
         <tbody>${t.slice(0, 800).map(s => html`<tr><td class="c"><input type="checkbox" data-pilih="${s.id}" ${pilih.has(s.id) ? raw('checked') : ''}></td><td><b>${s.nama}</b>${s.panggilan ? html`<div class="xs muted">${s.panggilan}</div>` : ''}</td>
           <td class="mono small">${s.nisn || '–'}<div class="xs muted">${s.nis || ''}</div></td><td class="c">${s.jk}</td><td class="small">${s.agama}</td><td>${(s.status || 'aktif') !== 'aktif' ? html`<span class="badge dark" title="${s.ket_mutasi || ''}">${labelStatus(s.status)}${s.tgl_mutasi ? ' · ' + tglID(s.tgl_mutasi) : ''}</span>` : s.kelas ? html`<span class="badge pri">${s.kelas}</span>` : html`<span class="badge warn">–</span>`}</td>
           <td class="small">${s.nama_ayah || s.nama_ibu || s.nama_wali || '–'}</td><td class="c">${s.punyaPin ? ic('check_circle', 'sm ok-t') : html`<span class="muted">–</span>`}</td>
@@ -418,7 +418,7 @@ route('/rombel', {
       if (tab === 'pengampu') {
         const mrs = sortBy(S.boot.mapelRombel.filter(m => m.rombel_id === rb.id), m => Number(B.mapel(m.mapel_id).urutan) || 99);
         const belum = S.boot.mapel.filter(mp => isTrue(mp.aktif) && mapelUntukTingkat(mp, rb.tingkat) && !mrs.some(m => m.mapel_id === mp.id));
-        mount(ti, html`<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Mapel</th><th style="min-width:200px">Guru pengampu</th><th class="c">KKTP</th><th class="c">b_TP</th><th class="c">b_LM</th><th class="c">b_SAS</th><th></th></tr></thead>
+        mount(ti, html`<div class="tbl-wrap"><table class="tbl kartu-hp"><thead><tr><th>Mapel</th><th style="min-width:200px">Guru pengampu</th><th class="c">KKTP</th><th class="c">b_TP</th><th class="c">b_LM</th><th class="c">b_SAS</th><th></th></tr></thead>
           <tbody>${mrs.map(m => { const mp = B.mapel(m.mapel_id); return html`<tr data-mr="${m.id}"><td><b>${mp.nama}</b><div class="xs muted">${mp.kelompok}${mp.agama ? ' · ' + mp.agama : ''}${m.peserta ? ' · peserta terpilih' : ''}</div></td>
             <td><select class="select" data-k="guru_id">${guruOps(m.guru_id)}</select></td>
             ${['kktp', 'bobot_tp', 'bobot_lm', 'bobot_as'].map(k => html`<td class="c"><input class="input num" style="width:${k === 'kktp' ? 70 : 60}px;text-align:center" type="number" step="${k === 'kktp' ? 1 : 0.5}" min="0" data-k="${k}" value="${m[k]}"></td>`)}
@@ -429,7 +429,7 @@ route('/rombel', {
         const d = await API.call('rombelDetail', { rombel_id: rb.id });
         if (!p.alive()) return;
         mount(ti, html`<div class="toolbar"><span class="small muted">${d.anggota.length} siswa · nomor absen otomatis urut nama</span><span class="grow"></span><button class="btn primary sm" data-atur>${ic('group_add', 'sm')}Atur anggota</button></div>
-          <div class="tbl-wrap"><table class="tbl"><thead><tr><th class="c">No</th><th>Nama</th><th>NISN</th><th class="c">L/P</th><th>Agama</th></tr></thead>
+          <div class="tbl-wrap"><table class="tbl kartu-hp"><thead><tr><th class="c">No</th><th>Nama</th><th>NISN</th><th class="c">L/P</th><th>Agama</th></tr></thead>
           <tbody>${d.anggota.map(a => html`<tr><td class="c">${a.no_absen}</td><td><b>${a.nama}</b></td><td class="mono small">${a.nisn || '–'}</td><td class="c">${a.jk}</td><td class="small">${a.agama}</td></tr>`)}</tbody></table></div>
           ${!d.anggota.length ? kosong('group_add', 'Belum ada anggota', 'Klik "Atur anggota" untuk memilih siswa.') : ''}`);
         $('[data-atur]', ti).onclick = async () => {
@@ -524,7 +524,7 @@ route('/mapel', {
     if (!p.alive()) return;
     const gambar = () => mount(view, html`${kepalaHalaman('Administrasi', 'Mata Pelajaran & Ekstrakurikuler', 'Mapel agama otomatis hanya diikuti siswa yang beragama sesuai. Seni & mulok bisa dibatasi pesertanya di menu Rombel.')}
       <div class="grid2 lebar-kiri" style="align-items:start"><div class="card"><div class="card-h"><h3>${ic('menu_book')}Mata pelajaran</h3><button class="btn sm primary" data-mapel-baru>${ic('add', 'sm')}Mapel</button></div>
-        <div class="tbl-wrap"><table class="tbl"><thead><tr><th class="c">Urut</th><th>Nama</th><th>Singkatan</th><th>Kelompok</th><th>Kelas</th><th>Status</th><th></th></tr></thead>
+        <div class="tbl-wrap"><table class="tbl kartu-hp"><thead><tr><th class="c">Urut</th><th>Nama</th><th>Singkatan</th><th>Kelompok</th><th>Kelas</th><th>Status</th><th></th></tr></thead>
         <tbody>${sortBy(S.boot.mapel, m => (Number(m.urutan) || 99) * 100 + (m.agama ? 1 : 0)).map(m => { const luar = mapelDiLuarTingkat(m); return html`<tr><td class="c">${m.urutan}</td><td><b>${m.nama}</b>${luar.length ? html`<div class="xs warn-t">${ic('warning', 'sm')}Masih terpasang di ${luar.join(', ')}. Hapus lewat menu Rombel bila tidak diajarkan.</div>` : ''}</td><td>${m.singkatan}</td>
           <td><span class="badge">${m.kelompok}${m.agama ? ' · ' + m.agama : ''}</span></td><td class="nowrap">${tingkatMapel(m).length ? 'Kelas ' + tingkatMapel(m).join(', ') : html`<span class="muted">Semua</span>`}</td><td>${isTrue(m.aktif) ? html`<span class="badge ok">Aktif</span>` : html`<span class="badge">Nonaktif</span>`}</td>
           <td class="right" style="white-space:nowrap">${isTrue(m.aktif) ? html`<button class="btn sm ghost" data-sebar="${m.id}" title="Tambahkan ke semua rombel TA aktif">${ic('playlist_add', 'sm')}</button>` : ''}<button class="btn sm ghost" data-mapel="${m.id}" title="Ubah mapel" aria-label="Ubah mapel ${m.nama}">${ic('edit', 'sm')}</button></td></tr>`; })}</tbody></table></div></div>
@@ -586,7 +586,7 @@ route('/kunci', {
       const bisaKunci = d.rombel.filter(r => r.status[jenis].status === 'disetujui');
       mount($('[data-isi]', view), html`<div class="card"><div class="toolbar" style="border-bottom:1px solid var(--line)"><span class="small">${bisaKunci.length} rombel disetujui dan siap dikunci</span><span class="grow"></span>
         <button class="btn primary" data-kunci-semua ${bisaKunci.length ? '' : raw('disabled')}>${ic('lock', 'sm')}Kunci semua yang disetujui</button></div>
-        <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Rombel</th><th>Wali kelas</th><th>Status</th><th>Disetujui</th><th>Catatan</th><th></th></tr></thead>
+        <div class="tbl-wrap"><table class="tbl kartu-hp"><thead><tr><th>Rombel</th><th>Wali kelas</th><th>Status</th><th>Disetujui</th><th>Catatan</th><th></th></tr></thead>
         <tbody>${d.rombel.map(r => { const s = r.status[jenis]; return html`<tr><td><b>Kelas ${r.nama}</b></td><td>${B.user(r.wali_id).nama || '–'}</td><td>${badgeStatus(s.status)}</td>
           <td class="small">${s.disetujui_at ? jamID(s.disetujui_at) + ' · ' + (s.disetujui_by || '') : '–'}</td><td class="small muted" style="max-width:260px">${s.catatan || ''}</td>
           <td class="right">${s.status === 'disetujui' ? html`<button class="btn sm ghost" data-kunci="${r.id}">${ic('lock', 'sm')}Kunci</button>` : ''}

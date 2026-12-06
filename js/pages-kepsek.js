@@ -35,7 +35,7 @@ route('/persetujuan', {
           <input class="input" style="max-width:220px" placeholder="Cari rombel / wali" data-cari value="${cari}"></div>
         ${pilih.size && isKepsek ? html`<div class="card toolbar" style="background:var(--primary-50)"><b>${pilih.size} rombel dipilih</b><span class="grow"></span>
           <button class="btn sm ok" data-setujui-pilih>${ic('verified', 'sm')}Setujui terpilih</button><button class="btn sm ghost" data-batal-pilih>Batal</button></div>` : ''}
-        <div class="card"><div class="tbl-wrap"><table class="tbl"><thead><tr>${isKepsek ? html`<th class="c"><input type="checkbox" data-semua aria-label="Pilih semua yang diajukan"></th>` : ''}<th>Rombel</th><th>Wali kelas</th><th style="min-width:150px">Kelengkapan</th><th class="c">Rata NA</th><th>Status</th><th></th></tr></thead>
+        <div class="card"><div class="tbl-wrap"><table class="tbl kartu-hp"><thead><tr>${isKepsek ? html`<th class="c"><input type="checkbox" data-semua aria-label="Pilih semua yang diajukan"></th>` : ''}<th>Rombel</th><th>Wali kelas</th><th style="min-width:150px">Kelengkapan</th><th class="c">Rata NA</th><th>Status</th><th></th></tr></thead>
           <tbody>${tampil.map(r => { const s = st(r); return html`<tr class="${r.id === inspek ? 'sel' : ''}" data-rid="${r.id}" style="cursor:pointer">
             ${isKepsek ? html`<td class="c"><input type="checkbox" data-pilih="${r.id}" ${pilih.has(r.id) ? raw('checked') : ''} ${s.status !== 'diajukan' ? raw('disabled') : ''}></td>` : ''}
             <td><b>Kelas ${r.nama}</b> <span class="badge">Fase ${r.fase}</span><div class="xs muted">${r.jumlah} siswa</div></td>
@@ -161,7 +161,7 @@ route('/monitoring', {
           <div class="row"><div class="bar grow ${pc >= 100 ? 'ok' : pc < 50 ? 'err' : ''}"><i style="width:${pc}%"></i></div><b class="small">${pc}%</b></div></div>`; })}</div></div>
         <div class="card"><div class="toolbar" style="border-bottom:1px solid var(--line)"><select class="select" style="max-width:200px" data-rb><option value="">Semua rombel</option>${pilihanRombel(B.rombelTA(), rbF)}</select>
           <span class="grow"></span><span class="small muted">Urutkan:</span><div class="seg" data-urut>${[['persen', 'Progres terendah'], ['guru', 'Nama guru'], ['remedial', 'Remedial terbanyak']].map(u => html`<button class="${urut === u[0] ? 'on' : ''}" data-v="${u[0]}">${u[1]}</button>`)}</div></div>
-        <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Kelas</th><th>Mapel</th><th>Guru pengampu</th><th style="min-width:170px">Progres input</th><th class="c">Rata NA</th><th class="c">Remedial</th><th>Terakhir diubah</th></tr></thead>
+        <div class="tbl-wrap"><table class="tbl kartu-hp"><thead><tr><th>Kelas</th><th>Mapel</th><th>Guru pengampu</th><th style="min-width:170px">Progres input</th><th class="c">Rata NA</th><th class="c">Remedial</th><th>Terakhir diubah</th></tr></thead>
           <tbody>${mr.map(m => html`<tr><td><b>${B.rombel(m.rombel_id).nama}</b></td><td>${B.mapel(m.mapel_id).nama}</td><td>${B.user(m.guru_id).nama || html`<span class="err-t small">Belum ditetapkan</span>`}</td>
             <td>${m.adaTP ? html`<div class="row"><div class="bar grow ${m.persen >= 100 ? 'ok' : m.persen < 50 ? 'err' : ''}"><i style="width:${m.persen}%"></i></div><span class="small bold">${m.persen}%</span></div>` : html`<span class="badge warn">TP belum diisi</span>`}</td>
             <td class="c">${fmt1(m.rata)}</td><td class="c ${m.remedial ? 'err-t bold' : ''}">${m.remedial || '–'}</td><td class="small muted">${m.updated_at ? jamID(m.updated_at) : '–'}</td></tr>`)}</tbody></table></div></div>`);
@@ -178,13 +178,13 @@ route('/audit', {
     await muatBoot();
     if (!p.alive()) return;
     mount(view, html`${kepalaHalaman('Keamanan', 'Audit Log', 'Riwayat perubahan penting: login darurat, perubahan pengguna, pengajuan, persetujuan, kunci, dan buka kunci rapor.')}
-      <div class="card"><div class="toolbar" style="border-bottom:1px solid var(--line)"><input class="input" style="max-width:280px" placeholder="Cari aksi, pengguna, kunci…" data-cari><span class="grow"></span>
+      <div class="card"><div class="toolbar" style="border-bottom:1px solid var(--line)"><input class="input" style="max-width:280px" aria-label="Cari di audit log" placeholder="Cari aksi, pengguna, kunci…" data-cari><span class="grow"></span>
         <select class="select" style="max-width:140px" data-limit>${[200, 500, 1000].map(n => html`<option>${n}</option>`)}</select></div><div data-isi>${skeleton(6)}</div></div>`);
     let rows = [], q = '';
     const label = { SETUJUI_RAPOR: 'ok', KUNCI_RAPOR: 'ok', BUKA_KUNCI: 'err', KEMBALIKAN_RAPOR: 'warn', LOGIN_DARURAT: 'err', RESET_SANDI: 'warn', AJUKAN_RAPOR: 'info' };
     const gambar = () => {
       const t = rows.filter(r => !q || JSON.stringify(r).toLowerCase().includes(q));
-      mount($('[data-isi]', view), html`<div class="tbl-wrap" style="max-height:calc(100vh - 260px)"><table class="tbl"><thead><tr><th>Waktu</th><th>Pengguna</th><th>Aksi</th><th>Entitas</th><th>Detail</th></tr></thead>
+      mount($('[data-isi]', view), html`<div class="tbl-wrap" style="max-height:calc(100vh - 260px)"><table class="tbl kartu-hp"><thead><tr><th>Waktu</th><th>Pengguna</th><th>Aksi</th><th>Entitas</th><th>Detail</th></tr></thead>
         <tbody>${t.map(r => html`<tr><td class="small" style="white-space:nowrap">${jamID(r.waktu)}</td><td class="small">${r.pengguna}</td><td><span class="badge ${label[r.aksi] || ''}">${r.aksi}</span></td>
           <td class="small">${r.entitas}<div class="xs muted mono">${r.kunci}</div></td><td class="xs muted" style="max-width:380px;word-break:break-word">${r.detail}</td></tr>`)}</tbody></table></div>
         ${!t.length ? kosong('history', 'Belum ada catatan', '') : ''}`);

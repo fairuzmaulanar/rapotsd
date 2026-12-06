@@ -76,6 +76,33 @@ const Pasang = (() => {
   new MutationObserver(pantau).observe(document.body, { childList: true, subtree: true });
 })();
 
+/* ---------- v1.12 · Tabel daftar → kartu di layar sempit ----------
+   modern-web-guidance (responsive-table): tiap sel diberi label dari judul kolomnya (data-label),
+   CSS @container menampilkannya sebagai kartu bila lebar tabel sempit. Tabel tetap <table> asli. */
+(() => {
+  const teksJudul = th => [...th.childNodes].filter(n => n.nodeType === 3 || (n.nodeType === 1 && !n.matches('select, input, button, .ic'))).map(n => n.textContent).join(' ').replace(/\s+/g, ' ').trim();
+  const labeli = tbl => {
+    const ths = [...tbl.querySelectorAll('thead tr:last-child th')];
+    if (!ths.length) return;
+    const judul = ths.map(teksJudul);
+    let pertama = judul.findIndex(j => j && !/^(no|urut)$/i.test(j));   // kolom utama (nama) → judul kartu
+    tbl.querySelectorAll('tbody tr').forEach(tr => {
+      if (tr.dataset.kartu) return;
+      tr.dataset.kartu = '1';
+      [...tr.children].forEach((td, i) => {
+        if (td.colSpan > 1) return;
+        td.dataset.label = judul[i] || '';
+        if (i === pertama) td.classList.add('k-judul');
+        else if (!judul[i] && i === tr.children.length - 1) td.classList.add('k-aksi');
+        else if (/^(no|urut)$/i.test(judul[i] || '')) td.classList.add('k-no');
+      });
+    });
+  };
+  let jadwal = 0;
+  const pantau = () => { if (!jadwal) jadwal = requestAnimationFrame(() => { jadwal = 0; document.querySelectorAll('table.kartu-hp').forEach(labeli); }); };
+  new MutationObserver(pantau).observe(document.body, { childList: true, subtree: true });
+})();
+
 /* ---------- Galat tak tertangkap → beri tahu pengguna, jangan diam ---------- */
 window.addEventListener('unhandledrejection', e => {
   const m = e.reason && e.reason.message;
