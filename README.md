@@ -8,6 +8,8 @@ alur ajukan → setujui → kunci, cetak rapor A4/F4 dengan QR verifikasi, porta
 - **Backend**: Google Apps Script sebagai REST API JSON + Google Sheets sebagai database. Salinan kodenya ada di folder `backend/` (dipasang di Apps Script, bukan dijalankan dari GitHub). Tidak ada rahasia di dalamnya.
 - **Administrasi** (sejak v1.11.0): PDF rapor berbasis teks, buku induk, surat keterangan pindah, ekspor nilai untuk e-Rapor, halaman privasi & retensi data kontak orang tua.
 - **Tampilan rapi di HP & komputer** (v1.12.0–v1.13.0): tidak ada halaman yang melebar ke samping di HP, tabel daftar berubah jadi kartu di layar sempit, tombol panjang tidak terpotong, grid nilai menampilkan lebih banyak kolom nilai di HP, diuji sampai layar 320 px.
+- **Komunikasi WhatsApp & CRM** (v1.14.0): menu **Pesan & Blast WA** dan **Kontak** untuk operator, kepala sekolah, dan guru (sesuai hak masing-masing). Pesan masuk antrean dan dikirim bertahap lewat Fonnte (batch 10/20/50, jeda acak), notifikasi otomatis per kejadian, cek nomor WA, tag, opt-out, catatan interaksi.
+- **Superadmin** (v1.14.0): akun di atas operator dengan halaman masuk sendiri (`#/masuk-superadmin`). Mengelola akun operator, token Fonnte (disimpan di Script Properties, tampil tersamar), saklar & templat notifikasi, siapa yang boleh blast, dan pemicu antrean.
 - **Uji otomatis** (sejak v1.10.0): `uji/` + GitHub Actions (`.github/workflows/uji.yml`). Setiap perubahan yang diunggah diuji otomatis; hasilnya tanda ✓/✗ di samping commit.
 
 Panduan lengkap: **[PANDUAN-INSTALASI.md](PANDUAN-INSTALASI.md)**

@@ -9,7 +9,8 @@
  * ============================================================
  */
 
-var APP_VERSION = '1.11.0';
+var APP_VERSION = '1.14.0';
+var SESI_SUPERADMIN_JAM = 8; // v1.14.0: sesi superadmin lebih pendek
 var SESI_JAM = 12;          // masa berlaku token sesi guru/staf
 var SESI_ORTU_JAM = 72;     // masa berlaku token portal orang tua
 

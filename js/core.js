@@ -5,7 +5,7 @@
    ============================================================ */
 'use strict';
 
-const APP_VERSI = '1.13.0';
+const APP_VERSI = '1.14.0';
 
 /* ---------- Utilitas DOM & HTML aman ---------- */
 const $ = (s, el = document) => el.querySelector(s);
@@ -184,7 +184,8 @@ const S = {
   ctx: LS.get('rk:ctx', {}),
   simpanCtx() { LS.set('rk:ctx', this.ctx); },
   get pengaturan() { return (this.boot && this.boot.pengaturan) || {}; },
-  peran(p) { return !!(this.user && this.user.peran && this.user.peran.includes(p)); },
+  // v1.14.0: superadmin memegang semua hak operator
+  peran(p) { const r = (this.user && this.user.peran) || []; return r.includes(p) || (p === 'operator' && r.includes('superadmin')); },
   get isOrtu() { return this.peran('ortu'); }
 };
 /* v1.9.0: sesi "komputer bersama" disimpan di sessionStorage (hilang saat browser ditutup) */
@@ -808,10 +809,18 @@ const Shell = (() => {
       ['/mapel', 'menu_book', 'Mapel & Ekskul'], ['/kunci', 'lock_clock', 'Status & Kunci Rapor'],
       ['/migrasi', 'move_up', 'Migrasi dari Excel/Sheets']] });
     if (S.peran('operator') || S.peran('kepsek')) m[m.length - 1].items.push(['/audit', 'history', 'Audit Log']);
+    // v1.14.0: komunikasi WA/email & kontak orang tua (semua staf, isi sesuai peran)
+    const ps = S.boot && S.boot.pesan;
+    if (ps) m.push({ grp: 'Komunikasi', items: [
+      ...(ps.blast ? [['/pesan', 'campaign', 'Pesan & Blast WA']] : []),
+      ['/kontak', 'contacts', ps.crmSemua ? 'Kontak & CRM' : 'Kontak Orang Tua']] });
+    if (S.peran('superadmin')) m.splice(1, 0, { grp: 'Superadmin', items: [
+      ['/superadmin', 'admin_panel_settings', 'Pengaturan Global & WA'], ['/pengguna', 'manage_accounts', 'Akun Operator & Pengguna']] });
     return m;
   }
   /** P3.9: 4 menu tersering per peran untuk navigasi bawah di HP (+ tombol "Menu" untuk sisanya). */
   function menuBawah() {
+    if (S.peran('superadmin')) return [['/beranda', 'dashboard', 'Beranda'], ['/superadmin', 'admin_panel_settings', 'Global'], ['/pengguna', 'manage_accounts', 'Akun'], ['/pesan', 'campaign', 'Pesan']];
     if (S.peran('operator')) return [['/beranda', 'dashboard', 'Beranda'], ['/siswa', 'school', 'Siswa'], ['/rombel', 'meeting_room', 'Rombel'], ['/kunci', 'lock_clock', 'Kunci']];
     if (hanyaPantau()) return [['/beranda', 'dashboard', 'Beranda'], ['/persetujuan', 'verified', 'Setujui'], ['/monitoring', 'monitoring', 'Pantau'], ['/nilai', 'grid_on', 'Nilai']];
     const wali = S.boot && B.isWali();
@@ -885,6 +894,7 @@ const Shell = (() => {
     const t = LS.get('rk:menuTutup:' + (S.user && S.user.id));
     if (Array.isArray(t)) return t;
     // bawaan: operator yang tidak mengajar/bukan wali → kelompok penilaian & wali kelas dilipat
+    if (S.peran('superadmin') && !S.peran('guru')) return ['Penilaian Merdeka', 'Wali Kelas', 'Pemantauan', 'Administrasi'];
     return S.peran('operator') && !S.peran('guru') && !(S.boot && B.isWali()) ? ['Penilaian Merdeka', 'Wali Kelas'] : [];
   }
   function konteks() {
@@ -893,7 +903,7 @@ const Shell = (() => {
     set('[data-ctx-sek]', S.pengaturan.nama_sekolah || 'Sekolah');
     set('[data-ctx-per]', B.periodeLabel());
     set('[data-u-n]', S.user.nama);
-    set('[data-u-r]', (S.user.peran || []).map(p => ({ operator: 'Operator', guru: 'Guru', kepsek: 'Kepala Sekolah' }[p] || p)).join(' · ') + (B.isWali() ? ' · Wali Kelas' : ''));
+    set('[data-u-r]', (S.user.peran || []).map(p => ({ operator: 'Operator', guru: 'Guru', kepsek: 'Kepala Sekolah', superadmin: 'Superadmin' }[p] || p)).join(' · ') + (B.isWali() ? ' · Wali Kelas' : ''));
     set('[data-u-av]', initials(S.user.nama));
     const db = $('[data-u-demo]'); if (db) db.hidden = !S.user.demo;
   }

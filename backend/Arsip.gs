@@ -224,8 +224,9 @@ function jalankanRetensi_(user, ids) {
     if (x.pin) { delProp_('PW_ortu_' + x.id); pin++; }
     revokeAll_(x.id);
   });
-  audit_(user, 'RETENSI_DATA', 'Siswa', '', { bulan: bulan, siswa: daftar.length, telp: patch.length, pin: pin });
-  return { bulan: bulan, jumlah: daftar.length, telp: patch.length, pin: pin };
+  var kontak = retensiKontak_(daftar.map(function (x) { return x.id; }));   // v1.14.0: kontak CRM orang tua ikut dikosongkan
+  audit_(user, 'RETENSI_DATA', 'Siswa', '', { bulan: bulan, siswa: daftar.length, telp: patch.length, pin: pin, kontak: kontak });
+  return { bulan: bulan, jumlah: daftar.length, telp: patch.length, pin: pin, kontak: kontak };
 }
 
 function apiJalankanRetensi_(d, user) {

@@ -41,17 +41,25 @@ var SCHEMA = {
   // v1.7.0: salinan beku rapor saat disetujui kepala sekolah (1 baris per siswa + 1 baris indeks per kelas)
   RaporTerbit: ['key', 'rombel_id', 'periode_id', 'jenis', 'anggota_id', 'siswa_id', 'kode', 'hash', 'dibuat_at', 'data'],
   // v1.9.0: galat tak terduga di server & browser (diringkas tiap pagi ke email operator, disimpan 30 hari)
-  Galat:       ['waktu', 'sumber', 'aksi', 'kode', 'pesan', 'detail', 'pengguna', 'versi']
+  Galat:       ['waktu', 'sumber', 'aksi', 'kode', 'pesan', 'detail', 'pengguna', 'versi'],
+  // v1.14.0: antrean pesan WA/email, blast, dan CRM kontak (Pesan.gs)
+  AntrianNotif:  ['id', 'kanal', 'tujuan', 'nama', 'subjek', 'pesan', 'event', 'ref_id', 'blast_id', 'kontak_id',
+                  'status', 'percobaan', 'respon', 'dibuat_at', 'dikirim_at', 'oleh'],
+  BlastWA:       ['id', 'judul', 'pesan', 'kanal', 'sasaran', 'total', 'terkirim', 'gagal', 'ukuran_batch', 'jeda',
+                  'status', 'dibuat_oleh', 'dibuat_nama', 'dibuat_at', 'selesai_at'],
+  CRM_Kontak:    ['id', 'nama', 'email', 'no_wa', 'segmen', 'sumber', 'ref_id', 'rombel_id', 'tag', 'status_wa', 'cek_wa_at',
+                  'opt_out', 'catatan', 'jumlah_pesan', 'terakhir_dihubungi', 'info', 'dibuat_at', 'diperbarui_at'],
+  CRM_Interaksi: ['id', 'kontak_id', 'kanal', 'arah', 'ringkasan', 'ref_id', 'oleh', 'tanggal']
 };
 /** Sheet yang dibuat otomatis bila belum ada (pemasang lupa menjalankan setupAppEnvironment() ulang). */
-var SHEET_OTOMATIS = ['RaporTerbit', 'Galat'];
+var SHEET_OTOMATIS = ['RaporTerbit', 'Galat', 'AntrianNotif', 'BlastWA', 'CRM_Kontak', 'CRM_Interaksi'];
 
 /** Tabel kecil yang di-cache utuh (dibaca sering, ditulis jarang). */
 var TABEL_CACHE = ['Pengaturan', 'Pengguna', 'Periode', 'Siswa', 'Rombel', 'Anggota', 'Mapel',
                    'MapelRombel', 'Predikat', 'Dimensi', 'Ekskul', 'StatusRapor'];
 
 /** Kolom yang selalu disimpan sebagai teks (agar nol di depan NISN/NIP tidak hilang). */
-var KOLOM_TEKS = { nis: 1, nisn: 1, nip: 1, telp_ortu: 1, kode: 1, key: 1, id: 1, tingkat_kelas: 1, no_surat_pindah: 1 };
+var KOLOM_TEKS = { nis: 1, nisn: 1, nip: 1, telp_ortu: 1, telp: 1, no_wa: 1, tujuan: 1, kode: 1, key: 1, id: 1, tingkat_kelas: 1, no_surat_pindah: 1 };
 
 var _SS = null;
 var _SH = {};

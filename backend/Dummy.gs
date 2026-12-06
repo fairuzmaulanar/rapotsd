@@ -377,7 +377,7 @@ function angkaDummy_(rnd, n) { var s = ''; while (s.length < n) s += Math.floor(
 /* ---------- Kosongkan data lama ---------- */
 function kosongkanDataDummy_() {
   ['Siswa', 'Rombel', 'Anggota', 'MapelRombel', 'StatusRapor', 'BukuNilai', 'WaliBlok', 'Kegiatan', 'Verifikasi',
-   'TandaTerima', 'Audit', 'Ekskul', 'RaporTerbit', 'Galat'].forEach(function (n) {
+   'TandaTerima', 'Audit', 'Ekskul', 'RaporTerbit', 'Galat', 'AntrianNotif', 'BlastWA', 'CRM_Kontak', 'CRM_Interaksi'].forEach(function (n) {
     var sh = sh_(n), last = sh.getLastRow();
     if (last > 1) sh.getRange(2, 1, last - 1, Math.max(sh.getLastColumn(), SCHEMA[n].length)).clearContent();
   });
@@ -411,7 +411,8 @@ function dummyMaster_(periode, W, sandi) {
   var ids = {};
   DUMMY_GURU.forEach(function (g, i) {
     jamDummy_(W.t(0, 2, 9, i * 4));
-    var r = apiSimpanPengguna_({ email: g[1] + DUMMY_DOMAIN, nama: g[2], nip: g[3], peran: [g[4]], password: sandi }, sistem);
+    var r = apiSimpanPengguna_({ email: g[1] + DUMMY_DOMAIN, nama: g[2], nip: g[3], peran: [g[4]], password: sandi,
+      telp: '0813' + ('0000000' + (1000123 + i * 7919)).slice(-8) }, sistem);   // v1.14.0: nomor contoh (WA ke akun contoh tidak pernah dikirim)
     ids[g[0]] = r.pengguna.id;
     delProp_('GANTI_' + r.pengguna.id);   // akun contoh boleh langsung dipakai
   });
@@ -684,10 +685,31 @@ function dummyRapor_(periode, W) {
     sp.no_surat_pindah = '421.2/017/SD-TB1/' + W.tgl(3, 14).slice(0, 4);
     apiSimpanSiswa_(sp, operator);
   }
+  dummyPesan_(u('w4', 'guru'), u('kepsek', 'kepsek'));
   delProp_('DUMMY_IDS');
   flushAudit_();
   urutkanAuditDummy_();
   return hasilPin;
+}
+
+/** v1.14.0: kontak CRM + contoh blast (status Demo: tidak pernah benar-benar dikirim). */
+function dummyPesan_(wali, kepsek) {
+  crmSinkron_();
+  var kontak = bacaTabel_('CRM_Kontak').filter(function (k) { return k.sumber === 'siswa' && k.no_wa; });
+  var patch = [];
+  kontak.slice(0, 6).forEach(function (k, i) { patch.push({ id: k.id, tag: i < 4 ? 'Komite' : 'Paguyuban', status_wa: 'Terdaftar', cek_wa_at: nowIso_() }); });
+  if (kontak[7]) patch.push({ id: kontak[7].id, opt_out: 'ya', catatan: 'Minta tidak dikirimi pengumuman massal; cukup info rapor.' });
+  if (kontak[9]) patch.push({ id: kontak[9].id, status_wa: 'Tidak Terdaftar', cek_wa_at: nowIso_() });
+  if (patch.length) upsert_('CRM_Kontak', 'id', patch, ['tag', 'status_wa', 'cek_wa_at', 'opt_out', 'catatan']);
+  tambah_('CRM_Kontak', [{ id: uid_('ktk_'), nama: 'Ketua Komite Sekolah', email: '', no_wa: '081200000001', segmen: 'Komite', sumber: 'manual', ref_id: '', rombel_id: '',
+    tag: 'Komite', status_wa: '', cek_wa_at: '', opt_out: 'tidak', catatan: 'Rapat komite tiap awal semester.', jumlah_pesan: 0, terakhir_dihubungi: '', info: 'Kontak contoh', dibuat_at: nowIso_(), diperbarui_at: nowIso_() }]);
+  var rb4 = bacaTabel_('Rombel').filter(function (r) { return r.nama === '4A'; })[0];
+  try {
+    if (rb4 && wali.u) apiBuatBlast_({ judul: 'Undangan pembagian rapor 4A', kanal: 'WA', ukuran_batch: 20, jeda: '3-8', sasaran: { jenis: 'ortu', rombel_ids: [rb4.id] },
+      pesan: 'Yth. Bapak/Ibu {nama},\nPembagian rapor ananda *{nama_siswa}* (Kelas {kelas}) dilaksanakan Sabtu pukul 08.00 di ruang kelas.\nTerima kasih.\n— {pengirim}, {sekolah}' }, wali);
+    if (kepsek.u) apiBuatBlast_({ judul: 'Rapat guru akhir semester', kanal: 'WA', ukuran_batch: 10, jeda: '3-8', sasaran: { jenis: 'staf', peran: ['guru'] },
+      pesan: 'Yth. {nama}, rapat guru akhir semester diadakan Jumat pukul 13.00 di ruang guru. — {pengirim}' }, kepsek);
+  } catch (e) { Logger.log('ℹ️ Contoh blast dilewati: ' + e.message); }
 }
 
 /** Jejak audit diurutkan menurut waktu (halaman Audit membaca baris terakhir sebagai yang terbaru). */
@@ -787,6 +809,7 @@ function daftarDemo_() {
       }
       out.push({ k: p[0], label: p[2], nama: u.nama, ket: ket, ikon: p[4] });
     });
+    out.push({ k: 'superadmin', label: 'Superadmin', nama: 'Superadmin (tur)', ket: 'Token WA, notifikasi & akun operator — hanya lihat', ikon: 'shield_person' });
     var sd = siswaDemo_();
     if (sd) out.push({ k: 'ortu', label: 'Wali Murid', nama: 'Orang tua ' + sd.siswa.nama, ket: 'Kelas ' + sd.rombel.nama + ' — lihat rapor ananda', ikon: 'family_restroom' });
     return out;
@@ -802,6 +825,13 @@ function apiLoginDemo_(d) {
     var tokO = buatSesi_({ s: sd.siswa.id, r: ['ortu'], n: sd.siswa.nama, dm: 1 }, SESI_ORTU_JAM);
     audit_({ s: sd.siswa.id, n: 'Demo: wali murid' }, 'LOGIN_DEMO', 'Siswa', sd.siswa.id);
     return { token: tokO, user: { id: sd.siswa.id, nama: sd.siswa.nama, peran: ['ortu'], demo: true } };
+  }
+  if (k === 'superadmin') {
+    // v1.14.0: tur superadmin — hanya lihat (semua aksi simpan ditolak di dispatch_), tanpa akun di sheet Pengguna
+    var u0 = { u: DEMO_SA_ID, r: ['superadmin'], n: 'Superadmin (demo)', dm: 1 };
+    var tokS = buatSesi_({ u: DEMO_SA_ID, r: ['superadmin'], n: u0.n, dm: 1 }, 2);
+    audit_(u0, 'LOGIN_DEMO', 'Pengguna', DEMO_SA_ID);
+    return { token: tokS, user: { id: DEMO_SA_ID, nama: u0.n, peran: ['superadmin'], demo: true }, boot: bootAman_(u0) };
   }
   var p = DEMO_PERSONA.filter(function (x) { return x[0] === k; })[0];
   if (!p) throw Gagal('Pilihan akun demo tidak dikenal.', 'VALIDASI');

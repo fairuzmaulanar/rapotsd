@@ -48,16 +48,16 @@ route('/sekolah', {
           <div class="form-grid">
             <div class="field"><label>Email</label><select class="select" name="notif_email"><option value="ya">Aktif</option><option value="tidak" ${s.notif_email === 'tidak' ? raw('selected') : ''}>Nonaktif</option></select></div>
             <div class="field"><label>WhatsApp (Fonnte)</label><select class="select" name="notif_wa"><option value="tidak">Nonaktif</option><option value="ya" ${s.notif_wa === 'ya' ? raw('selected') : ''}>Aktif</option></select>
-              <span class="xs ${S.boot.fonnte ? 'ok-t' : 'muted'}">${S.boot.fonnte ? 'Token Fonnte terpasang' : 'Token FONNTE_TOKEN belum diisi di Script Properties'}</span></div>
+              <span class="xs ${S.boot.fonnte ? 'ok-t' : 'muted'}">${S.boot.fonnte ? 'Token Fonnte terpasang' : S.peran('superadmin') ? html`Token belum ada. Pasang di <a href="#/superadmin">Pengaturan Global & WA</a>` : 'Token Fonnte dipasang oleh superadmin'}</span></div>
             <div class="field span2"><label>Alamat aplikasi (tautan di pesan)</label><div class="row"><input class="input grow" name="url_aplikasi" value="${s.url_aplikasi || ''}" placeholder="https://…github.io/…/">
               <button class="btn ghost" type="button" data-url-ini>Pakai alamat ini</button></div></div></div>
-          <p class="xs muted" style="margin:0">Email & WhatsApp dikirim ke data di menu Pengguna & Peran. Email berakhiran @sekolah.id dan @demo.sch.id dilewati.</p>
+          <p class="xs muted" style="margin:0">Email & WhatsApp dikirim ke data di menu Pengguna & Peran. Email berakhiran @sekolah.id dan @demo.sch.id dilewati. Kejadian mana yang dikirim lewat WA/email diatur superadmin. Pengumuman ke orang tua: menu <a href="#/pesan">Pesan & Blast WA</a>.</p>
           <div><button class="btn ghost sm" type="button" data-uji-notif>${ic('send', 'sm')}Kirim email uji ke saya</button></div>
           <div class="field"><label for="email-galat">Email laporan galat harian</label><input class="input" id="email-galat" name="email_laporan_galat" value="${s.email_laporan_galat || ''}" placeholder="nama@gmail.com (kosong = email operator)">
             <span class="xs muted">Tiap pagi ±06.00 dikirim ringkasan galat 24 jam terakhir, hanya bila ada galat. Paling banyak 3 alamat, pisahkan dengan koma. Pemicunya dipasang lewat fungsi <code>pasangPemicuRutin</code>.</span></div>
           <div><button class="btn ghost sm" type="button" data-lapor-galat>${ic('bug_report', 'sm')}Kirim laporan galat sekarang</button></div></div></form>
       <form class="card" data-demo-f><div class="card-h"><h3>${ic('science')}Mode demo</h3><button class="btn sm primary" type="submit">${ic('save', 'sm')}Simpan</button></div>
-        <div class="pad col gap-12"><p class="small muted" style="margin:0">Menampilkan tombol <b>masuk satu klik</b> (kepala sekolah, wali kelas, guru mapel, wali murid) di halaman masuk — hanya untuk akun contoh berakhiran <b>@demo.sch.id</b>. Peran operator tidak pernah tersedia lewat mode demo.</p>
+        <div class="pad col gap-12"><p class="small muted" style="margin:0">Menampilkan tombol <b>masuk satu klik</b> (kepala sekolah, wali kelas, guru mapel, wali murid) di halaman masuk — hanya untuk akun contoh berakhiran <b>@demo.sch.id</b>. Peran operator tidak pernah tersedia lewat mode demo. Superadmin tersedia sebagai tur <b>hanya lihat</b> (tidak bisa menyimpan apa pun). Selama mode demo aktif, tidak ada WhatsApp/email blast yang benar-benar dikirim.</p>
           <div class="field"><label for="mode-demo">Status</label><select class="select" id="mode-demo" name="mode_demo"><option value="tidak">Nonaktif</option><option value="ya" ${s.mode_demo === 'ya' ? raw('selected') : ''}>Aktif — tampilkan tombol demo</option></select></div>
           ${S.boot.demo && !S.boot.demo.aktif ? html`<div class="alert err small">${ic('block', 'sm')}<div><b>Mode demo dimatikan otomatis</b> karena ${S.boot.demo.alasan}. Tombol demo hanya tampil bila sekolah masih memakai data contoh saja.</div></div>` : ''}
           <div class="alert warn small">${ic('warning', 'sm')}<div>Matikan sebelum sekolah memakai data asli. Mode demo juga mati sendiri begitu ada akun guru atau rombel asli. Saat dimatikan, semua sesi demo langsung berakhir.</div></div></div></form>
@@ -211,17 +211,24 @@ route('/pengguna', {
   async render(view, p) {
     await muatBoot();
     if (!p.alive()) return;
+    // v1.14.0: setelah ada superadmin, akun operator/superadmin hanya dikelola superadmin
+    const saAda = !!(S.boot.superadmin && S.boot.superadmin.ada);
+    const bisaKelola = u => S.peran('superadmin') || (!u.peran.includes('superadmin') && (!saAda || !u.peran.includes('operator') || u.id === S.user.id));
+    const pilihanPeran = [['guru', 'Guru'], ['kepsek', 'Kepala sekolah'], ['operator', 'Operator'], ...(S.peran('superadmin') ? [['superadmin', 'Superadmin']] : [])];
     const gambar = () => {
       const rb = B.rombelTA();
       mount($('[data-isi]', view), html`<div class="card"><div class="tbl-wrap"><table class="tbl kartu-hp"><thead><tr><th>Nama</th><th>Email</th><th>NIP</th><th>Peran</th><th>Tugas</th><th>Status</th><th></th></tr></thead>
         <tbody>${sortBy(S.boot.pengguna, u => u.nama).map(u => { const wali = rb.filter(r => r.wali_id === u.id).map(r => r.nama); const mp = S.boot.mapelRombel.filter(m => m.guru_id === u.id).length;
           return html`<tr><td><b>${u.nama}</b></td><td class="small">${u.email}</td><td class="small mono">${u.nip || '–'}</td>
-          <td>${u.peran.map(x => html`<span class="badge ${x === 'operator' ? 'dark' : x === 'kepsek' ? 'pri' : ''}">${{ operator: 'Operator', guru: 'Guru', kepsek: 'Kepala sekolah' }[x] || x}</span> `)}</td>
+          <td>${u.peran.map(x => html`<span class="badge ${x === 'operator' || x === 'superadmin' ? 'dark' : x === 'kepsek' ? 'pri' : ''}">${{ operator: 'Operator', guru: 'Guru', kepsek: 'Kepala sekolah', superadmin: 'Superadmin' }[x] || x}</span> `)}</td>
           <td class="small">${wali.length ? 'Wali ' + wali.join(', ') : ''}${wali.length && mp ? ' · ' : ''}${mp ? mp + ' mapel' : ''}${!wali.length && !mp ? html`<span class="muted">–</span>` : ''}</td>
           <td>${u.aktif ? html`<span class="badge ok">Aktif</span>` : html`<span class="badge err">Nonaktif</span>`}</td>
-          <td class="right" style="white-space:nowrap"><button class="btn sm ghost" data-edit="${u.id}" title="Ubah pengguna" aria-label="Ubah ${u.nama}">${ic('edit', 'sm')}</button><button class="btn sm ghost" data-reset="${u.id}" title="Reset sandi" aria-label="Reset sandi ${u.nama}">${ic('lock_reset', 'sm')}</button></td></tr>`; })}</tbody></table></div></div>`);
+          <td class="right" style="white-space:nowrap">${bisaKelola(u) ? html`<button class="btn sm ghost" data-edit="${u.id}" title="Ubah pengguna" aria-label="Ubah ${u.nama}">${ic('edit', 'sm')}</button><button class="btn sm ghost" data-reset="${u.id}" title="Reset sandi" aria-label="Reset sandi ${u.nama}">${ic('lock_reset', 'sm')}</button>`
+            : html`<span class="xs muted" title="Dikelola superadmin">${ic('shield_person', 'sm')}superadmin</span>`}</td></tr>`; })}</tbody></table></div></div>`);
     };
-    mount(view, html`${kepalaHalaman('Administrasi', 'Pengguna & Peran', 'Satu akun boleh punya beberapa peran. Wali kelas ditetapkan di menu Rombel.', html`<button class="btn primary" data-baru>${ic('person_add', 'sm')}Tambah pengguna</button>`)}<div data-isi></div>`);
+    mount(view, html`${kepalaHalaman(S.peran('superadmin') ? 'Superadmin' : 'Administrasi', S.peran('superadmin') ? 'Akun Operator & Pengguna' : 'Pengguna & Peran', 'Satu akun boleh punya beberapa peran. Wali kelas ditetapkan di menu Rombel.', html`<button class="btn primary" data-baru>${ic('person_add', 'sm')}Tambah pengguna</button>`)}
+      ${saAda && !S.peran('superadmin') ? html`<div class="alert mb-12">${ic('shield_person')}<div>Akun dan peran <b>operator</b> dikelola oleh <b>superadmin</b> sekolah. Anda tetap bisa menambah dan mengubah akun guru & kepala sekolah.</div></div>` : ''}
+      ${S.peran('superadmin') ? html`<div class="alert mb-12">${ic('shield_person')}<div>Sebagai superadmin, hanya Anda yang bisa menambah/mencabut peran <b>operator</b> dan <b>superadmin</b>. Superadmin masuk lewat halaman <b>Masuk Superadmin</b>.</div></div>` : ''}<div data-isi></div>`);
     gambar();
     view.addEventListener('click', async e => {
       const ed = e.target.closest('[data-edit],[data-baru]');
@@ -232,7 +239,9 @@ route('/pengguna', {
           <div class="field"><label>Email (untuk masuk)</label><input class="input" type="email" name="email" value="${u.email || ''}"></div>
           <div class="field"><label>NIP</label><input class="input" name="nip" value="${u.nip || ''}" inputmode="numeric"></div>
           <div class="field"><label>No. WhatsApp (notifikasi)</label><input class="input" name="telp" value="${u.telp || ''}" inputmode="tel" placeholder="0812…"></div>
-          <div class="field full"><label>Peran</label><div class="row wrap">${[['guru', 'Guru'], ['kepsek', 'Kepala sekolah'], ['operator', 'Operator']].map(r => html`<label class="check"><input type="checkbox" name="peran" data-multi="1" value="${r[0]}" ${u.peran.includes(r[0]) ? raw('checked') : ''}>${r[1]}</label>`)}</div></div>
+          <div class="field full"><label>Peran</label><div class="row wrap">${pilihanPeran.map(r => { const kunci = r[0] === 'operator' && saAda && !S.peran('superadmin');
+            return html`<label class="check"><input type="checkbox" name="peran" data-multi="1" value="${r[0]}" ${u.peran.includes(r[0]) ? raw('checked') : ''} ${kunci ? raw('disabled') : ''}>${r[1]}</label>`; })}</div>
+            ${saAda && !S.peran('superadmin') ? html`<span class="xs muted">Peran operator hanya bisa diubah superadmin.</span>` : ''}</div>
           <div class="field"><label>Kata sandi ${u.id ? '(kosongkan bila tidak diganti)' : '(kosong = dibuat otomatis)'}</label><input class="input" type="password" name="password" autocomplete="new-password"></div>
           <label class="check"><input type="checkbox" name="aktif" ${u.aktif ? raw('checked') : ''}>Akun aktif</label></div>`,
           aksi: [{ label: 'Batal', kelas: 'ghost', nilai: null }, { label: 'Simpan', kelas: 'primary', onClick: bg => API.call('simpanPengguna', Object.assign({ id: u.id }, nilaiForm(bg))) }] });

@@ -35,9 +35,9 @@ if (BACKEND) {
     const kurang = ada.filter(f => !daftar.includes(f)), hilang = daftar.filter(f => !ada.includes(f));
     return { ok: !kurang.length && !hilang.length, catatan: [kurang.length ? 'tidak terdaftar: ' + kurang.join(', ') : '', hilang.length ? 'tidak ada: ' + hilang.join(', ') : ''].filter(Boolean).join('; ') };
   });
-  ['test.js', 'test18.js', 'test19.js', 'test110.js', 'test111.js'].forEach(f => langkah('Uji ' + f, () => jalankan(f)));
+  ['test.js', 'test18.js', 'test19.js', 'test110.js', 'test111.js', 'test114.js'].forEach(f => langkah('Uji ' + f, () => jalankan(f)));
 }
-if (UI) ['ui18.js', 'ui19.js', 'ui110.js', 'ui111.js', 'ui112.js'].forEach(f => langkah('Uji tampilan ' + f, () => jalankan(f)));
+if (UI) ['ui18.js', 'ui19.js', 'ui110.js', 'ui111.js', 'ui112.js', 'ui114.js'].forEach(f => langkah('Uji tampilan ' + f, () => jalankan(f)));
 
 const gagal = hasil.filter(h => !h.ok);
 console.log('\n================ RINGKASAN ================');

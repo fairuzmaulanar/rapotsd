@@ -8,5 +8,7 @@ Rapor.gs
 Migrasi.gs
 Notif.gs
 Arsip.gs
+Pesan.gs
+Superadmin.gs
 Dummy.gs
 Kode.gs

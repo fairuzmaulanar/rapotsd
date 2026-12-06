@@ -11,8 +11,10 @@ dengan data contoh lengkap (6 kelas, 156 siswa). Tidak perlu akun Google dan tid
 | `test19.js` | Pemantauan galat, laporan harian, cek ekskul, pemutakhiran dari v1.8. |
 | `test110.js` | Satu sumber rumus, remedial, catatan formatif, bobot, mapel per tingkat, label kokurikuler, pemutakhiran dari v1.9. |
 | `test111.js` | Aturan remedial di leger & rapor, buku induk, surat pindah, ekspor e-Rapor, privasi & retensi, isi PDF teks, pemutakhiran dari v1.10. |
+| `test114.js` | Superadmin (masuk, sesi, batas kelola akun, token Fonnte), demo superadmin, blast WA ber-batch & batas per peran, matriks notifikasi, antrean & percobaan ulang, CRM kontak (sinkron, tag, opt-out, gabung duplikat, interaksi), pemutakhiran dari v1.13. |
 | `ui18.js` … `ui111.js` | Uji tampilan di Chromium (Playwright): aplikasi asli + server emulator. |
 | `ui112.js` | Semua halaman tiap peran di HP 320 px, HP 375 px & komputer: tanpa gulir samping, tabel jadi kartu di HP, kolom nama grid nilai ramping. |
+| `ui114.js` | Halaman Pesan, Kontak & Superadmin di HP 320/375 px & komputer, masuk superadmin, tur demo superadmin, alur blast guru, detail kontak, antrean kepala sekolah. |
 | `lama/` | Kode server versi lama, untuk menguji pemasangan versi baru di atas database lama. |
 
 Menjalankan sendiri (perlu Node.js 20 atau lebih baru):

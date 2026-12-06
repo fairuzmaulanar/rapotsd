@@ -163,9 +163,9 @@ uji('nilai sama dikirim ulang (autosave) tidak membuat catatan', () => {
 });
 
 console.log('\nE. Cadangan, pemicu, arsip audit');
-uji('pasangPemicuRutin memasang 4 pemicu (v1.9.0: + laporan galat harian, v1.11.0: + retensi bulanan), dijalankan ulang tidak menggandakan', () => {
-  g.run('pasangPemicuRutin()'); g.run('pasangPemicuRutin()');
-  assert.deepStrictEqual(g._triggers.map(t => t.fn).sort(), ['arsipkanAudit', 'cadanganOtomatis', 'laporanGalatHarian', 'retensiBulanan']);
+uji('pasangPemicuRutin memasang 4 pemicu (v1.9.0: + laporan galat harian, v1.11.0: + retensi bulanan), dijalankan ulang tidak menggandakan; v1.14.0: setup memasang antrean pesan', () => {
+  g.run('pasangPemicuRutin()'); g.run('pasangPemicuRutin()'); g.run('pasangPemicuNotif()');
+  assert.deepStrictEqual(g._triggers.map(t => t.fn).sort(), ['arsipkanAudit', 'cadanganOtomatis', 'laporanGalatHarian', 'prosesAntrianNotif', 'retensiBulanan']);
 });
 uji('cekCadanganTerakhir: cadangan utuh lolos, cadangan dengan JSON rusak ketahuan', () => {
   g.run('cadanganOtomatis()');

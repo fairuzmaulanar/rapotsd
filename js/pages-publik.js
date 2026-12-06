@@ -48,15 +48,16 @@ function terapkanSekolah(root, i) {
 
 /* ---------- Mode demo: masuk satu klik ke akun contoh (aktif bila operator menyalakannya) ---------- */
 function kotakDemo(list, jenis) {
-  const pilih = (list || []).filter(p => jenis === 'semua' || (jenis === 'ortu' ? p.k === 'ortu' : p.k !== 'ortu'));
+  // v1.14.0: tur superadmin hanya di halaman Masuk Superadmin & halaman depan
+  const pilih = (list || []).filter(p => jenis === 'semua' || (jenis === 'ortu' ? p.k === 'ortu' : jenis === 'superadmin' ? p.k === 'superadmin' : p.k !== 'ortu' && p.k !== 'superadmin'));
   if (!pilih.length) return '';
-  const judul = jenis === 'ortu' ? 'Coba portal tanpa PIN' : 'Coba aplikasi tanpa sandi';
+  const judul = jenis === 'ortu' ? 'Coba portal tanpa PIN' : jenis === 'superadmin' ? 'Lihat-lihat halaman superadmin' : 'Coba aplikasi tanpa sandi';
   return html`<section class="demo-box" aria-label="${judul}">
     <div class="row between wrap gap-8"><b class="row">${ic('science', 'sm')}${judul}</b><span class="badge warn">Mode demo</span></div>
     <p class="xs muted">Data contoh fiktif. Pilih peran untuk langsung masuk.</p>
     <div class="demo-grid">${pilih.map(p => html`<button type="button" class="demo-btn${p.k === 'ortu' ? ' ortu' : ''}" data-demo="${p.k}">
       <span class="ic" aria-hidden="true">${p.ikon || 'person'}</span><span class="t"><b>${p.label}</b><small>${p.nama}</small><small class="ket">${p.ket}</small></span></button>`)}</div>
-    ${jenis === 'semua' ? '' : html`<div class="demo-atau"><span>atau masuk dengan ${jenis === 'ortu' ? 'NISN & PIN' : 'akun'}</span></div>`}</section>`;
+    ${jenis === 'semua' ? '' : html`<div class="demo-atau"><span>atau masuk dengan ${jenis === 'ortu' ? 'NISN & PIN' : jenis === 'superadmin' ? 'akun superadmin' : 'akun'}</span></div>`}</section>`;
 }
 async function masukDemo(k, btn) {
   btn.classList.add('busy');
@@ -164,7 +165,8 @@ route('/masuk', {
         <button class="btn primary lg" type="submit">${ic('login', 'sm')}Masuk</button>
         <div class="col gap-8 small muted"><span>Lupa kata sandi? Operator sekolah dapat meresetnya.</span>
           <span data-sk-wa="Halo operator {sekolah}, saya lupa kata sandi Rapor Digital. Nama saya: " data-label="Minta reset sandi via WhatsApp" data-tanpa=""></span>
-          <span>Orang tua/wali? <a href="#/ortu">Masuk ke Portal Orang Tua</a></span></div>
+          <span>Orang tua/wali? <a href="#/ortu">Masuk ke Portal Orang Tua</a></span>
+          <span>Pengelola sistem? <a href="#/masuk-superadmin">Masuk Superadmin</a></span></div>
       </form></div></div>`);
     Sekolah.pasang(view);
     const f = $('[data-f]', view);
@@ -191,7 +193,10 @@ route('/masuk', {
         go('/beranda');
         // P1.4: sandi awal dari operator wajib diganti
         if (r.wajibGanti) setTimeout(() => { toast('Demi keamanan, ganti sandi awal Anda sekarang.', 'warn'); Shell.gantiSandi(true); }, 400);
-      } catch (ex) { galatForm(f, ex.message, /sandi|email|akun|pengguna/i.test(ex.message) ? [pw] : []); }
+      } catch (ex) {
+        if (ex.code === 'SUPERADMIN') { toast('Akun superadmin masuk lewat halaman khusus. Silakan ketik ulang sandi di sana.', 'info'); LS.set('rk:sa-email', d.email.trim()); return go('/masuk-superadmin'); }
+        galatForm(f, ex.message, /sandi|email|akun|pengguna/i.test(ex.message) ? [pw] : []);
+      }
       finally { clearTimeout(lambat); btn.classList.remove('busy'); }
     };
   }

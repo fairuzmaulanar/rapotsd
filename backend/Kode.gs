@@ -27,6 +27,7 @@ function routes_() {
   login:               { roles: 'pub', fn: apiLogin_ },
   loginOrtu:           { roles: 'pub', fn: apiLoginOrtu_ },
   loginDemo:           { roles: 'pub', fn: apiLoginDemo_ },
+  loginSuperadmin:     { roles: 'pub', fn: apiLoginSuperadmin_ },
   verifikasi:          { roles: 'pub', fn: apiVerifikasi_ },
   infoSekolah:         { roles: 'pub', fn: apiInfoSekolah_ },
   ujiNotif:            { roles: ['operator'], fn: apiUjiNotif_ },
@@ -98,6 +99,30 @@ function routes_() {
   // ---- Portal orang tua ----
   ortuRapor:           { roles: 'ortu', fn: apiOrtuRapor_ },
   tandaTerima:         { roles: 'ortu', fn: apiTandaTerima_, w: true },
+
+  // ---- v1.14.0: Pesan WA/email, blast, CRM kontak (Pesan.gs) ----
+  pesanInfo:           { roles: 'staf', fn: apiPesanInfo_ },
+  blastSasaran:        { roles: 'staf', fn: apiBlastSasaran_ },
+  buatBlast:           { roles: 'staf', fn: apiBuatBlast_, w: true },
+  daftarBlast:         { roles: 'staf', fn: apiDaftarBlast_ },
+  hentikanBlast:       { roles: 'staf', fn: apiHentikanBlast_, w: true },
+  riwayatPesan:        { roles: ['operator', 'kepsek'], fn: apiRiwayatPesan_ },
+  prosesAntrian:       { roles: ['operator'], fn: apiProsesAntrian_ },
+  crmDaftar:           { roles: 'staf', fn: apiCrmDaftar_ },
+  crmSinkron:          { roles: ['operator', 'kepsek'], fn: apiCrmSinkron_, w: true },
+  crmSimpan:           { roles: 'staf', fn: apiCrmSimpan_, w: true },
+  crmHapus:            { roles: ['operator'], fn: apiCrmHapus_, w: true },
+  crmGabung:           { roles: ['operator'], fn: apiCrmGabung_, w: true },
+  crmInteraksi:        { roles: 'staf', fn: apiCrmInteraksi_ },
+  crmCatatInteraksi:   { roles: 'staf', fn: apiCrmCatatInteraksi_, w: true },
+  cekNomorWA:          { roles: ['operator', 'kepsek'], fn: apiCekNomorWA_ },
+
+  // ---- v1.14.0: Superadmin (Superadmin.gs) ----
+  saInfo:              { roles: ['superadmin'], fn: apiSaInfo_ },
+  saSimpanToken:       { roles: ['superadmin'], fn: apiSaSimpanToken_, w: true },
+  saSimpanNotif:       { roles: ['superadmin'], fn: apiSaSimpanNotif_, w: true },
+  saUjiWA:             { roles: ['superadmin'], fn: apiSaUjiWA_ },
+  saPasangPemicu:      { roles: ['superadmin'], fn: apiSaPasangPemicu_, w: true },
 
   // ---- Batch: beberapa panggilan baca dalam 1 eksekusi ----
   batch:               { roles: 'any', fn: null }
@@ -193,6 +218,7 @@ function dispatch_(body) {
     cekPeran_(user, r.roles);
   }
   var data = body.data || {};
+  if (user && user.dm && punya_(user, 'superadmin') && r.w) throw Gagal('Mode demo superadmin hanya untuk melihat-lihat. Perubahan tidak disimpan.', 'DEMO');
   // w: true → seluruh aksi di bawah kunci; w: 'sempit' → aksi mengatur kuncinya sendiri lewat kritis_ (v1.8.0)
   if (r.w === true) return ok_(denganKunci_(function () { return r.fn(data, user); }));
   return ok_(r.fn(data, user));
@@ -209,6 +235,7 @@ function sesiDari_(token) {
   if (p.dm && !modeDemo_()) return null;   // sesi demo otomatis berakhir saat mode demo dimatikan
   // Token hanya berlaku selama akunnya masih ada & aktif, dan perannya masih dimiliki
   // (mis. akun dihapus/dinonaktifkan langsung di spreadsheet, atau peran dicabut).
+  if (p.u === DEMO_SA_ID) return p.dm ? p : null;   // v1.14.0: tur superadmin mode demo (hanya lihat)
   if (p.u && p.u !== 'darurat') {
     var u = cariId_('Pengguna', p.u);
     if (!u || String(u.aktif).toLowerCase() === 'false' || u.aktif === false) return null;
@@ -220,7 +247,12 @@ function sesiDari_(token) {
   return p;
 }
 
-function punya_(user, peran) { return !!(user && user.r && user.r.indexOf(peran) > -1); }
+function punya_(user, peran) {
+  if (!user || !user.r) return false;
+  if (user.r.indexOf(peran) > -1) return true;
+  // v1.14.0: superadmin berada di atas operator → memegang semua hak operator (bukan hak kepala sekolah)
+  return peran === 'operator' && user.r.indexOf('superadmin') > -1;
+}
 
 function cekPeran_(user, roles) {
   if (roles === 'any') return;
@@ -246,7 +278,7 @@ function apiLogin_(d) {
   cekKunciLogin_(email);
 
   // Akses darurat (dibuat saat setup, hanya di Script Properties)
-  if (email === prop_('EMERGENCY_USER', 'darurat')) {
+  if (email === prop_('EMERGENCY_USER', 'darurat') && d.mode !== 'superadmin') {
     if (!cekSandi_('darurat', sandi)) { catatGagalLogin_(email); throw Gagal('Email atau kata sandi salah.', 'LOGIN'); }
     resetGagalLogin_(email);
     var tokD = buatSesi_({ u: 'darurat', r: ['operator'], n: 'Akses Darurat' }, 2);
@@ -267,11 +299,23 @@ function apiLogin_(d) {
   }
   resetGagalLogin_(email);
   var peran = String(u.peran || 'guru').split(',').map(function (x) { return x.trim(); }).filter(Boolean);
-  var token = buatSesi_({ u: u.id, r: peran, n: u.nama });
+  // v1.14.0: akun superadmin punya pintu masuk sendiri (#/superadmin), sesinya lebih pendek
+  var sa = peran.indexOf('superadmin') > -1;
+  if (sa !== (d.mode === 'superadmin')) {
+    if (sa) throw Gagal('Akun ini adalah akun Superadmin. Masuk lewat halaman "Masuk Superadmin".', 'SUPERADMIN');
+    throw Gagal('Akun ini bukan akun Superadmin. Masuk lewat halaman masuk guru/staf.', 'LOGIN');
+  }
+  var token = buatSesi_({ u: u.id, r: peran, n: u.nama }, sa ? SESI_SUPERADMIN_JAM : SESI_JAM);
+  if (sa) audit_({ u: u.id, n: u.nama }, 'LOGIN_SUPERADMIN', 'Pengguna', u.id);
   // data boot ikut dikirim → hemat satu perjalanan ke server saat masuk
   return { token: token, user: { id: u.id, nama: u.nama, peran: peran, email: u.email, nip: u.nip },
     wajibGanti: prop_('GANTI_' + u.id) === '1',
     boot: bootAman_({ u: u.id, r: peran, n: u.nama }) };
+}
+
+/** v1.14.0: pintu masuk superadmin (halaman #/superadmin). Pemeriksaan sandi & batas percobaan sama dengan login biasa. */
+function apiLoginSuperadmin_(d) {
+  return apiLogin_({ email: d.email, password: d.password, mode: 'superadmin' });
 }
 
 function bootAman_(user) {
@@ -306,7 +350,7 @@ function apiGantiSandi_(d, user) {
   delProp_('GANTI_' + user.u);
   revokeAll_(user.u);
   audit_(user, 'GANTI_SANDI', 'Pengguna', user.u);
-  var token = buatSesi_({ u: user.u, r: user.r, n: user.n });
+  var token = buatSesi_({ u: user.u, r: user.r, n: user.n }, punya_(user, 'superadmin') ? SESI_SUPERADMIN_JAM : SESI_JAM);
   return { token: token };
 }
 

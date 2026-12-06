@@ -18,6 +18,13 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
       });
       // periksa versi baru tiap 30 menit selama aplikasi terbuka
       setInterval(() => reg.update().catch(() => {}), 30 * 60 * 1000);
+      // v1.14.0 (gas-pwa-github): HP sering membiarkan aplikasi terbuka berhari-hari → periksa juga saat aplikasi dibuka lagi
+      let cekTerakhir = Date.now();
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible' && Date.now() - cekTerakhir > 5 * 60 * 1000) { cekTerakhir = Date.now(); reg.update().catch(() => {}); }
+      });
+      // pembaruan yang sudah terunduh sebelum halaman ini dibuka tetap ditawarkan
+      if (reg.waiting && navigator.serviceWorker.controller) tawarkanMuatUlang();
     }).catch(e => console.warn('Service worker gagal:', e));
   });
 }

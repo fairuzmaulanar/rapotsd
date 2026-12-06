@@ -227,11 +227,15 @@ Jika Anda mengubah berkas di `js/` atau `css/`, naikkan juga nomor `VERSI` di ba
 
 Email dikirim dari akun Google pemilik Apps Script. Kuota harian: ±100 penerima untuk akun Gmail biasa, ±1.500 untuk Google Workspace.
 
-### G2. (Opsional) Notifikasi WhatsApp lewat Fonnte
+### G2. (Opsional) Notifikasi & blast WhatsApp lewat Fonnte (sejak v1.14.0)
 1. Daftar di **fonnte.com**, hubungkan nomor WhatsApp sekolah, lalu salin **token** perangkat.
-2. Di editor Apps Script: **Setelan Proyek → Properti skrip → Tambahkan properti skrip**. Isi nama `FONNTE_TOKEN` dan nilai token tersebut, lalu Simpan. **Jangan** menaruh token di kode, spreadsheet, atau GitHub.
-3. Di `appsscript.json`, tambahkan baris `"https://www.googleapis.com/auth/script.external_request"` ke dalam daftar `oauthScopes` (pisahkan dengan koma). Jalankan `setupAppEnvironment` lagi, izinkan **"Terhubung ke layanan eksternal"**, lalu buat **Versi baru** deployment.
-4. Di aplikasi: kartu **Notifikasi rapor** → WhatsApp: **Aktif** → Simpan. Isi **No. WhatsApp** tiap pengguna di menu **Pengguna & Peran**.
+2. Buka aplikasi → halaman masuk → tautan **Masuk Superadmin**. Email dan sandi superadmin tertulis di **Log eksekusi** saat Anda menjalankan `setupAppEnvironment` (lupa sandi: jalankan fungsi `resetSandiSuperadmin` di editor, sandi baru muncul di log).
+3. Di halaman **Pengaturan Global & WA**: tempel token → **Simpan token**. Token disimpan di Script Properties (bukan di spreadsheet atau GitHub) dan hanya tampil tersamar. Isi nomor Anda di **Kirim WhatsApp uji ke** lalu tekan **Kirim** untuk mencoba.
+4. Kartu **Pemicu otomatis** harus menampilkan `prosesAntrianNotif` (dipasang otomatis oleh `setupAppEnvironment`; bila belum, tekan **Pasang semua**). Pemicu ini mengirim antrean pesan setiap 1 menit.
+5. Atur **Saklar kanal**, **Notifikasi per kejadian** (kejadian mana yang dikirim lewat WA/email, beserta templatnya), dan **Hak kirim pesan massal (blast)**.
+6. Isi **No. WhatsApp** tiap guru di menu **Pengguna & Peran** dan nomor orang tua di **Data Siswa**.
+
+Guru hanya bisa mengirim ke orang tua siswa di kelasnya (maks. 3 blast per hari). Kepala sekolah dan operator bisa mengirim ke semua orang tua, staf, dan kontak. Kontak yang ditandai **opt-out** tidak pernah ikut blast.
 
 ### G3. Cadangan data
 - Menu **Profil, Periode & Predikat** → kartu **Cadangan data**:

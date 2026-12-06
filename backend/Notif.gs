@@ -41,17 +41,19 @@ function kirimNotif_() {
   if (!pakaiEmail && !pakaiWA) return hasil;
   var peta = petaId_('Pengguna');
   var nama = p.nama_sekolah || 'Rapor Digital';
+  var matriks = matriksNotif_();   // v1.14.0: saklar per kejadian (superadmin)
   var kuota = 0;
   if (pakaiEmail) { try { kuota = MailApp.getRemainingDailyQuota(); } catch (e) { kuota = 0; } }
   daftar.forEach(function (n) {
     var url = p.url_aplikasi ? String(p.url_aplikasi).replace(/#.*$/, '') + '#' + (n.rute || '/beranda') : '';
     var teks = n.teks + (url ? '\n\nBuka aplikasi: ' + url : '') + '\n\n— ' + nama + ' · pesan otomatis Rapor Digital';
     var sudah = {};
+    var m = (n.ev && matriks[n.ev]) || { wa: true, email: true };
     (n.ke || []).forEach(function (uid) {
       if (sudah[uid]) return; sudah[uid] = 1;
       var u = peta[uid];
       if (!u || !bool_(u.aktif)) { hasil.dilewati++; return; }
-      if (pakaiEmail && /@/.test(u.email) && !/@(demo\.sch\.id|sekolah\.id)$/i.test(u.email)) {
+      if (pakaiEmail && m.email && /@/.test(u.email) && !/@(demo\.sch\.id|sekolah\.id)$/i.test(u.email)) {
         if (kuota <= 0) hasil.dilewati++;
         else {
           try { MailApp.sendEmail({ to: u.email, subject: n.subjek, body: teks, name: nama }); hasil.email++; kuota--; }
@@ -59,7 +61,7 @@ function kirimNotif_() {
         }
       }
       var wa = normalWA_(u.telp);
-      if (pakaiWA && wa) {
+      if (pakaiWA && m.wa && wa && !/@demo\.sch\.id$/i.test(u.email)) {   // v1.14.0: akun contoh tidak pernah dikirimi WA
         try { kirimWA_(token, wa, '*' + n.subjek + '*\n\n' + teks); hasil.wa++; }
         catch (e) { hasil.gagal++; pesanGagal.push('WA: ' + e.message); console.warn('WA gagal ke ' + u.id + ': ' + e.message); }
       }
@@ -81,7 +83,7 @@ function kirimWA_(token, nomor, pesan) {
 
 /* ---------- pemicu notifikasi dari alur rapor ---------- */
 function notifAjukan_(rb, per, jenis, user, kekurangan) {
-  antriNotif_({
+  antriNotif_({ ev: 'RAPOR_DIAJUKAN',
     ke: penerimaPeran_('kepsek'), rute: '/persetujuan',
     subjek: 'Rapor Kelas ' + rb.nama + ' menunggu persetujuan',
     teks: (user.n || 'Wali kelas') + ' mengajukan rapor ' + labelPeriode_(per, jenis) + ' Kelas ' + rb.nama + ' untuk disetujui.' +
@@ -89,14 +91,14 @@ function notifAjukan_(rb, per, jenis, user, kekurangan) {
   });
 }
 function notifKembalikan_(rb, per, jenis, user, catatan) {
-  antriNotif_({
+  antriNotif_({ ev: 'RAPOR_DIKEMBALIKAN',
     ke: [rb.wali_id], rute: '/rapor',
     subjek: 'Rapor Kelas ' + rb.nama + ' dikembalikan untuk perbaikan',
     teks: (user.n || 'Kepala sekolah') + ' mengembalikan rapor ' + labelPeriode_(per, jenis) + ' Kelas ' + rb.nama + '.\n\nCatatan perbaikan:\n' + catatan
   });
 }
 function notifSetujui_(rb, per, jenis, user, jumlah) {
-  antriNotif_({
+  antriNotif_({ ev: 'RAPOR_DISETUJUI',
     ke: [rb.wali_id].concat(penerimaPeran_('operator')), rute: '/rapor',
     subjek: 'Rapor Kelas ' + rb.nama + ' disetujui',
     teks: (user.n || 'Kepala sekolah') + ' menyetujui rapor ' + labelPeriode_(per, jenis) + ' Kelas ' + rb.nama + '. ' + jumlah +
@@ -104,7 +106,7 @@ function notifSetujui_(rb, per, jenis, user, jumlah) {
   });
 }
 function notifBukaKunci_(rb, per, jenis, user, alasan) {
-  antriNotif_({
+  antriNotif_({ ev: 'KUNCI_DIBUKA',
     ke: [rb.wali_id], rute: '/rapor',
     subjek: 'Kunci rapor Kelas ' + rb.nama + ' dibuka',
     teks: (user.n || 'Operator') + ' membuka kunci rapor ' + labelPeriode_(per, jenis) + ' Kelas ' + rb.nama + '.\nAlasan: ' + alasan +

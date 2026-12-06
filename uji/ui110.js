@@ -35,6 +35,8 @@ const buku = () => g.req('bukuNilai', { mr_id: MR.id, periode_id: P }, TW).data;
 
 const server = http.createServer((req, res) => {
   let f = decodeURIComponent(req.url.split('?')[0]); if (f === '/') f = '/index.html';
+  // v1.14: config.js tidak ikut paket → alamat tiruan (panggilan server dicegat)
+  if (f === "/js/config.js" && !fs.existsSync(path.join(APP, f))) { res.writeHead(200, { "Content-Type": "text/javascript" }); return res.end("window.CONFIG={GAS_URL:'https://script.google.com/macros/s/UJI/exec'};"); }
   const p = path.join(APP, f);
   if (!p.startsWith(APP) || !fs.existsSync(p) || fs.statSync(p).isDirectory()) { res.writeHead(404); return res.end(); }
   const ext = path.extname(p).slice(1);

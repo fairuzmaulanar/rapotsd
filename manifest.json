@@ -18,6 +18,7 @@
   ],
   "shortcuts": [
     { "name": "Grid Nilai", "url": "./index.html#/nilai", "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Pesan & Blast WA", "url": "./index.html#/pesan", "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192" }] },
     { "name": "Portal Orang Tua", "url": "./index.html#/ortu", "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192" }] }
   ]
 }

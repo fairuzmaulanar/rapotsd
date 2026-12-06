@@ -365,7 +365,7 @@ function apiIngatkanGuru_(d, user) {
     else if (c.get(kunci)) r.status = 'baru_saja';
     else {
       antriNotif_({
-        ke: [gid], rute: '/nilai',
+        ev: 'PENGINGAT_NILAI', ke: [gid], rute: '/nilai',
         subjek: 'Pengingat nilai Kelas ' + rb.nama + ' belum lengkap',
         teks: 'Yth. ' + g.nama + ',\n\n' + (user.n || 'Wali kelas') + ' mengingatkan bahwa nilai rapor ' + labelPeriode_(periode, jenis) +
           ' Kelas ' + rb.nama + ' belum lengkap:\n' + daftar.map(function (x) { return '- ' + x.mapel + ': ' + x.kurang + ' siswa'; }).join('\n') +
@@ -715,7 +715,8 @@ function apiKunciRapor_(d, user) {
     if (st.status !== 'disetujui') { out.push({ rombel_id: rid, ok: false, pesan: 'Belum disetujui kepala sekolah.' }); return; }
     setStatus_(rid, periode.id, jenis, { status: 'terkunci', dikunci_at: nowIso_() });
     audit_(user, 'KUNCI_RAPOR', 'StatusRapor', kunciSR_(rid, periode.id, jenis));
-    out.push({ rombel_id: rid, ok: true });
+    var nOrtu = notifRaporTerbitOrtu_(rid, periode, jenis, user);   // v1.14.0: kabari orang tua (bila dinyalakan superadmin)
+    out.push({ rombel_id: rid, ok: true, notifOrtu: nOrtu });
   });
   return out;
 }

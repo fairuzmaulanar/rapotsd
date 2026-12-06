@@ -191,6 +191,9 @@ function setupAppEnvironment() {
     setProp_('GANTI_' + uid, '1'); // sandi tercatat di log → wajib diganti saat masuk pertama
     Logger.log('👤 AKUN OPERATOR PERTAMA (catat sekarang):  email: ' + email + '  |  sandi: ' + sandi);
   }
+  // v1.14.0: superadmin pertama + pemicu antrean pesan WA/email
+  pastikanSuperadmin_();
+  try { pasangPemicuNotif(); } catch (e) { Logger.log('⚠️ Pemicu antrean belum terpasang (' + e.message + '). Jalankan pasangPemicuNotif dari editor.'); }
   bumpSemua_();
   Logger.log('✅ Setup selesai. Spreadsheet: ' + ss.getUrl());
   Logger.log('➡️  Lanjut: Deploy → New deployment → Web app (Execute as: Me, Who has access: Anyone), salin URL /exec ke js/config.js');

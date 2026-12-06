@@ -94,6 +94,7 @@ function apiBoot_(d, user) {
   var pengguna = bacaTabel_('Pengguna').map(function (u) {
     var o = { id: u.id, nama: u.nama, nip: u.nip, peran: peranList_(u.peran), aktif: bool_(u.aktif) };
     if (punya_(user, 'operator')) { o.email = u.email; o.telp = u.telp || ''; }
+    if (o.peran.indexOf('superadmin') > -1 && !punya_(user, 'superadmin')) { o.email = ''; o.telp = ''; }   // v1.14.0
     return o;
   });
   var status = bacaTabel_('StatusRapor').filter(function (s) { return idsRb.indexOf(s.rombel_id) > -1; });
@@ -130,7 +131,9 @@ function apiBoot_(d, user) {
     dimensi: bacaTabel_('Dimensi').map(copy_),
     ekskul: bacaTabel_('Ekskul').map(function (x) { var o = copy_(x); o.wajib = bool_(x.wajib); return o; }),
     pengguna: pengguna,
-    fonnte: punya_(user, 'operator') ? !!prop_('FONNTE_TOKEN') : undefined,   // hanya status ada/tidak, token tidak pernah dikirim
+    fonnte: punya_(user, 'operator') ? !!prop_('FONNTE_TOKEN') : undefined,
+    superadmin: punya_(user, 'superadmin') ? { ada: true } : (punya_(user, 'operator') ? { ada: adaSuperadmin_() } : undefined),   // v1.14.0
+    pesan: aksesPesan_(user),   // v1.14.0: menu Pesan & Kontak yang boleh dipakai peran ini   // hanya status ada/tidak, token tidak pernah dikirim
     status: status.map(copy_),
     serverTime: nowIso_()
   };
@@ -293,6 +296,36 @@ function apiSimpanPeriode_(d, user) {
 }
 
 /* ---------- Pengguna ---------- */
+/** v1.14.0: superadmin berada di atas operator. */
+function adaSuperadmin_() {
+  return bacaTabel_('Pengguna').some(function (u) { return bool_(u.aktif) && peranList_(u.peran).indexOf('superadmin') > -1; });
+}
+/**
+ * Aturan kelola akun (v1.14.0):
+ *  - akun superadmin hanya dibuat/diubah/direset oleh superadmin;
+ *  - setelah ada superadmin, peran operator hanya bisa diberikan/dicabut, dan akun operator lain hanya bisa
+ *    diubah/direset, oleh superadmin (sebelum ada superadmin, operator tetap bisa seperti versi lama);
+ *  - superadmin terakhir tidak bisa menonaktifkan atau mencabut peran superadmin-nya sendiri.
+ */
+function cekKelolaAkun_(user, lama, peranBaru, d) {
+  if (user && user.n === 'setup') return;   // pembuatan data contoh dari editor
+  var sa = punya_(user, 'superadmin');
+  var peranLama = lama ? peranList_(lama.peran) : [];
+  var sentuhSA = peranBaru.indexOf('superadmin') > -1 || peranLama.indexOf('superadmin') > -1;
+  if (sentuhSA && !sa) throw Gagal('Akun superadmin hanya bisa dikelola oleh superadmin.', 'AKSES');
+  if (!sa && adaSuperadmin_()) {
+    var sentuhOp = (peranBaru.indexOf('operator') > -1) !== (peranLama.indexOf('operator') > -1);
+    var akunOpLain = lama && peranLama.indexOf('operator') > -1 && (!user || lama.id !== user.u);
+    if (sentuhOp || akunOpLain) throw Gagal('Akun dan peran operator dikelola oleh superadmin. Minta superadmin sekolah untuk mengubahnya.', 'AKSES');
+  }
+  if (sa && lama && lama.id === user.u && peranLama.indexOf('superadmin') > -1) {
+    var nonaktif = d.aktif !== undefined && !bool_(d.aktif);
+    if ((nonaktif || peranBaru.indexOf('superadmin') < 0) && bacaTabel_('Pengguna').filter(function (u) {
+      return u.id !== lama.id && bool_(u.aktif) && peranList_(u.peran).indexOf('superadmin') > -1; }).length === 0) {
+      throw Gagal('Anda superadmin terakhir. Tambahkan superadmin lain dulu sebelum menonaktifkan atau mencabut peran ini.', 'VALIDASI');
+    }
+  }
+}
 function apiSimpanPengguna_(d, user) {
   wajib_(d, ['email', 'nama']);
   var email = str_(d.email).toLowerCase();
@@ -301,10 +334,11 @@ function apiSimpanPengguna_(d, user) {
   var dup = bacaTabel_('Pengguna').filter(function (u) { return u.id !== id && String(u.email).toLowerCase() === email; });
   if (dup.length) throw Gagal('Email ' + email + ' sudah dipakai pengguna lain.', 'VALIDASI');
   var peran = (Array.isArray(d.peran) ? d.peran : peranList_(d.peran)).filter(function (x) {
-    return ['operator', 'guru', 'kepsek'].indexOf(x) > -1;
+    return ['operator', 'guru', 'kepsek', 'superadmin'].indexOf(x) > -1;
   });
   if (!peran.length) peran = ['guru'];
   var lama = cariId_('Pengguna', id);
+  cekKelolaAkun_(user, lama, peran, d);
   var row = { id: id, email: email, nama: str_(d.nama), nip: str_(d.nip), peran: peran.join(','),
     aktif: d.aktif === undefined ? true : bool_(d.aktif), dibuat_at: lama ? lama.dibuat_at : nowIso_(),
     telp: d.telp === undefined ? (lama ? lama.telp || '' : '') : str_(d.telp).replace(/[^\d+]/g, '') };
@@ -327,6 +361,7 @@ function apiSimpanPengguna_(d, user) {
 function apiResetSandiPengguna_(d, user) {
   var u = cariId_('Pengguna', d.id);
   if (!u) throw Gagal('Pengguna tidak ditemukan.', 'DATA');
+  cekKelolaAkun_(user, u, peranList_(u.peran), {});
   var s = sandiAcak_(10);
   setSandi_(u.id, s);
   setProp_('GANTI_' + u.id, '1');

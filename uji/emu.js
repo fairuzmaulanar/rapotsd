@@ -81,9 +81,10 @@ function makeCtx(st) {
     SpreadsheetApp: { create: n => new SS(n), openById: id => { if (!ALLSS[id]) throw new Error('not found ' + id); return ALLSS[id]; }, getActiveSpreadsheet: () => null },
     ContentService: { MimeType: { JSON: 'json' }, createTextOutput: s => ({ s, setMimeType() { return this; } }) },
     MailApp: { getRemainingDailyQuota: () => 100, sendEmail: m => mails.push(m) },
-    UrlFetchApp: { fetch: () => ({ getResponseCode: () => 200, getContentText: () => '{}' }) },
+    UrlFetchApp: { fetch: (u, o) => ctx._fetch ? ctx._fetch(u, o) : ({ getResponseCode: () => 200, getContentText: () => '{}' }),
+      fetchAll: rs => rs.map(r => ctx._fetch ? ctx._fetch(r.url, r) : ({ getResponseCode: () => 200, getContentText: () => '{}' })) },
     ScriptApp: { WeekDay: { SUNDAY: 'SUNDAY' }, getProjectTriggers: () => triggers.map(t => ({ getHandlerFunction: () => t.fn })),
-      newTrigger: fn => { const t = { fn }; const b = { timeBased: () => b, onWeekDay: w => { t.w = w; return b; }, onMonthDay: d => { t.md = d; return b; }, everyDays: d => { t.ed = d; return b; }, atHour: h => { t.h = h; return b; }, create: () => { triggers.push(t); return t; } }; return b; } },
+      newTrigger: fn => { const t = { fn }; const b = { timeBased: () => b, onWeekDay: w => { t.w = w; return b; }, onMonthDay: d => { t.md = d; return b; }, everyDays: d => { t.ed = d; return b; }, everyMinutes: m => { t.em = m; return b; }, atHour: h => { t.h = h; return b; }, create: () => { triggers.push(t); return t; } }; return b; } },
     Session: { getScriptTimeZone: () => 'Asia/Jakarta' },
     Date, Math, JSON
   };
