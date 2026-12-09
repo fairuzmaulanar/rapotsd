@@ -14,6 +14,11 @@ function uji(nama, fn) { try { fn(); lulus++; console.log('  ✓ ' + nama); } ca
 function ok(r) { if (!r.success) throw new Error('API gagal: ' + r.code + ' ' + r.message); return r.data; }
 function galat(r, kode, pola) { assert.strictEqual(r.success, false, 'seharusnya gagal'); if (kode) assert.strictEqual(r.code, kode, r.message); if (pola) assert.ok(pola.test(r.message), r.message); return r; }
 const bersih = x => JSON.parse(JSON.stringify(x));
+// v1.15.0 menambah kolom kokurikuler.dimensi & kokurikuler.kelompok di data rapor; isi lama lainnya harus tetap identik
+// v1.15.0/v1.16.0: kolom tambahan rapor (dimensi & kelompok kokurikuler, kelompok mapel, jenis ekskul, gambar & tata letak cetak)
+const tanpaKoku115 = d => { d = JSON.parse(JSON.stringify(d)); delete d.cetak; delete d.gambar; (d.rapor || []).forEach(r => { (r.kokurikuler || []).forEach(k => { delete k.dimensi; delete k.kelompok; });
+  (r.mapel || []).forEach(m => { delete m.kelompok_rapor; }); (r.ekskul || []).forEach(e => { delete e.jenis; }); }); return d; };
+
 const ctxDengan = (kode, st) => { process.env.KODE = kode; const c = makeCtx(st); process.env.KODE = KODE; return c; };
 
 const g = makeCtx();
@@ -427,7 +432,7 @@ uji('database v1.9.0 tanpa setup ulang: leger & rapor semua kelas IDENTIK; remed
     const l = ok(g1.req('leger', { rombel_id: r.id, periode_id: P0, jenis: j }, T1));
     assert.strictEqual(JSON.stringify({ kolom: l.kolom, rows: l.rows }), lama[r.id + j], 'leger ' + r.nama + ' ' + j);
   }));
-  assert.strictEqual(JSON.stringify(ok(g1.req('raporData', { rombel_id: r4.id, periode_id: P0, jenis: 'SAS' }, T1))), rapLama, 'rapor SAS 4A');
+  assert.strictEqual(JSON.stringify(tanpaKoku115(ok(g1.req('raporData', { rombel_id: r4.id, periode_id: P0, jenis: 'SAS' }, T1)))), rapLama, 'rapor SAS 4A');
   assert.strictEqual(g1.run('labelKokurikuler_().join()'), 'Sangat Baik,Baik,Cukup,Kurang');
   assert.deepStrictEqual(bersih(g1.run('bobotBawaan_()')), [1, 1, 1]);
   // remedial, catatan, dan tingkat mapel sebelum setup diulang

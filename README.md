@@ -10,6 +10,8 @@ alur ajukan → setujui → kunci, cetak rapor A4/F4 dengan QR verifikasi, porta
 - **Tampilan rapi di HP & komputer** (v1.12.0–v1.13.0): tidak ada halaman yang melebar ke samping di HP, tabel daftar berubah jadi kartu di layar sempit, tombol panjang tidak terpotong, grid nilai menampilkan lebih banyak kolom nilai di HP, diuji sampai layar 320 px.
 - **Komunikasi WhatsApp & CRM** (v1.14.0): menu **Pesan & Blast WA** dan **Kontak** untuk operator, kepala sekolah, dan guru (sesuai hak masing-masing). Pesan masuk antrean dan dikirim bertahap lewat Fonnte (batch 10/20/50, jeda acak), notifikasi otomatis per kejadian, cek nomor WA, tag, opt-out, catatan interaksi.
 - **Superadmin** (v1.14.0): akun di atas operator dengan halaman masuk sendiri (`#/masuk-superadmin`). Mengelola akun operator, token Fonnte (disimpan di Script Properties, tampil tersamar), saklar & templat notifikasi, siapa yang boleh blast, dan pemicu antrean.
+- **Kokurikuler lengkap** (v1.15.0): menu **Data Kokurikuler** untuk operator berisi **Daftar Tema** (7 contoh tema siap pakai, bisa ditambah/diubah, per fase A/B/C), **kegiatan lintas kelas** dalam satu fase, dan **kelompok** dengan guru **koordinator** yang menilai anggotanya lewat menu **Kokurikuler Kelompok**. Wali kelas tetap bisa membuat kegiatan per kelas (menu **Kokurikuler Kelas**) dan menulis catatan untuk siswanya. Rapor menampilkan tabel kokurikuler berisi nama kegiatan, tema, dimensi profil lulusan, dan deskripsi capaian. Data lama otomatis ditautkan saat `setupAppEnvironment()` dijalankan.
+- **Tampilan rapor seperti e-Rapor** (v1.16.0): menu **Tampilan Rapor** untuk operator. Mapel di rapor dikelompokkan (Mata Pelajaran Wajib, Pilihan, Muatan Lokal; nama dan jumlah kelompok bisa diubah) dan diurutkan **per tingkat kelas**. Operator mengunggah **logo sekolah, logo daerah, gambar kop, tanda tangan kepala sekolah, dan stempel** (diperkecil dan dibuang latar putihnya di HP/komputer sebelum dikirim). TTD dan stempel hanya tercetak pada rapor yang sudah disetujui. Pengaturan cetak: margin, posisi TTD kepala sekolah (sebaris atau di tengah bawah), isi TTD, nama wali kelas, subjudul kelompok, jenis kop, nomor halaman pertama PDF. Ekstrakurikuler punya **jenis** (Pramuka, Olahraga, Seni, dll.) yang ikut ke rapor dan ekspor e-Rapor.
 - **Uji otomatis** (sejak v1.10.0): `uji/` + GitHub Actions (`.github/workflows/uji.yml`). Setiap perubahan yang diunggah diuji otomatis; hasilnya tanda ✓/✗ di samping commit.
 
 Panduan lengkap: **[PANDUAN-INSTALASI.md](PANDUAN-INSTALASI.md)**
@@ -36,6 +38,8 @@ js/hitung.js        pembungkus rumus untuk tampilan
 js/grid.js          komponen grid nilai bergaya spreadsheet
 js/cetak.js         lembar rapor, leger, QR verifikasi
 js/pages-*.js       halaman publik, guru, wali kelas, kepala sekolah, operator, orang tua
+js/pages-koku.js    Data Kokurikuler (tema, kegiatan lintas kelas, kelompok) & penilaian koordinator kelompok
+js/pages-tampilan.js  Tampilan Rapor: kelompok & urutan mapel per tingkat, logo/TTD/stempel, tata letak cetak (v1.16.0)
 js/pages-arsip.js   buku induk, surat keterangan pindah, ekspor e-Rapor (.xlsx)
 js/pdf-rapor.js     PDF berbasis teks (pdf-lib): rapor per siswa / ZIP sekelas, buku induk, surat
 js/xlsx-lite.js     impor/ekspor .xlsx (dimuat saat diperlukan)

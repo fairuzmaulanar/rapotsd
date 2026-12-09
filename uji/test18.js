@@ -246,6 +246,10 @@ uji('capaian kokurikuler satu siswa dihapus → wajib; absensi sekelas kosong �
     const ch = Object.keys((k.nilai || {})[a.id] || {}).map(d => ({ a: a.id, d, v: '' }));
     if (ch.length) ok(g.req('simpanNilaiKoku', { kegiatan_id: k.id, changes: ch }, TW4));
   });
+  (ko.lintas || []).forEach(k => {   // v1.15.0: capaian kegiatan lintas kelas (diisi koordinator; operator boleh menghapus)
+    const ch = Object.keys((k.nilai || {})[a.id] || {}).map(d => ({ a: a.id, d, v: '' }));
+    if (ch.length) ok(g.req('simpanNilaiKoku', { kegiatan_id: k.id, changes: ch }, TOP));
+  });
   ok(g.req('simpanWali', { rombel_id: R4.id, periode_id: P, changes: wd4.anggota.flatMap(x => ['sakit', 'izin', 'alpa'].map(f => ({ anggota_id: x.id, field: f, value: '' }))) }, TW4));
   const w = ok(g.req('leger', arg4, TW4)).kelengkapan.wali;
   const k = w.find(x => x.kode === 'kokurikuler'), ab = w.find(x => x.kode === 'absensi');
@@ -265,6 +269,7 @@ uji('dilengkapi → tinggal kekurangan nilai & absensi (BELUM_LENGKAP, bisa dipa
   const ko = ok(g.req('kokurikuler', { rombel_id: R4.id, periode_id: P }, TW4));
   const k = ko.kegiatan[0];
   ok(g.req('simpanNilaiKoku', { kegiatan_id: k.id, changes: [{ a: c.id, d: String(k.dimensi_ids[0]), v: 'Baik' }] }, TW4));
+  (ko.lintas || []).filter(x => x.peserta[c.id]).forEach(x => ok(g.req('simpanNilaiKoku', { kegiatan_id: x.id, changes: [{ a: c.id, d: String(x.dimensi_ids[0]), v: 'Baik' }] }, TOP)));
   const lg = ok(g.req('leger', arg4, TW4));
   assert.deepStrictEqual(lg.kelengkapan.wali.map(x => x.kode), ['absensi']);
   const r = galat(g.req('ajukanRapor', arg4, TW4), 'BELUM_LENGKAP');

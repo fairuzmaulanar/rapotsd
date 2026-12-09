@@ -23,7 +23,7 @@ const ang = J(g.run(`bacaTabel_('Anggota').filter(function(a){return a.rombel_id
 const sOrtu = J(g.run(`cariId_('Siswa','${ang[0].siswa_id}')`));
 const sesi = (u, peran) => ({ token: tok(u, peran), user: { id: u.id, nama: u.nama, peran, email: u.email } });
 const PERAN = {
-  operator: { s: sesi(op, ['operator']), r: ['/beranda', '/sekolah', '/pengguna', '/siswa', '/buku-induk', '/rombel', '/mapel', '/kunci', '/migrasi', '/persetujuan', '/monitoring', '/audit'] },
+  operator: { s: sesi(op, ['operator']), r: ['/beranda', '/sekolah', '/pengguna', '/siswa', '/buku-induk', '/rombel', '/mapel', '/tampilan-rapor', '/data-koku', '/koku-kelompok', '/kunci', '/migrasi', '/persetujuan', '/monitoring', '/audit'] },
   wali: { s: sesi(wali, ['guru']), r: ['/beranda', '/tp', '/nilai', '/sumatif', '/deskripsi', '/kelas', '/kokurikuler', '/rapor'] },
   kepsek: { s: sesi(kep, ['kepsek']), r: ['/beranda', '/persetujuan', '/monitoring', '/audit'] },
   ortu: { s: { token: g.run(`buatSesi_({s:'${sOrtu.id}', r:['ortu'], n:'${sOrtu.nama}'}, 72)`), user: { id: sOrtu.id, nama: sOrtu.nama, peran: ['ortu'] } }, r: ['/portal'] },

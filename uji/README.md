@@ -12,9 +12,13 @@ dengan data contoh lengkap (6 kelas, 156 siswa). Tidak perlu akun Google dan tid
 | `test110.js` | Satu sumber rumus, remedial, catatan formatif, bobot, mapel per tingkat, label kokurikuler, pemutakhiran dari v1.9. |
 | `test111.js` | Aturan remedial di leger & rapor, buku induk, surat pindah, ekspor e-Rapor, privasi & retensi, isi PDF teks, pemutakhiran dari v1.10. |
 | `test114.js` | Superadmin (masuk, sesi, batas kelola akun, token Fonnte), demo superadmin, blast WA ber-batch & batas per peran, matriks notifikasi, antrean & percobaan ulang, CRM kontak (sinkron, tag, opt-out, gabung duplikat, interaksi), pemutakhiran dari v1.13. |
+| `test115.js` | Kokurikuler: Daftar Tema (contoh, fase, hapus yang dipakai), kegiatan kelas & lintas kelas, kelompok + koordinator, hak nilai koordinator/wali/operator, kunci rapor, data besar, isi rapor & PDF, pemutakhiran dari v1.14. |
+| `test116.js` | Tampilan rapor: kelompok & urutan mapel per tingkat (agama, KKA, mulok), kunci saat rapor diajukan, unggah gambar (validasi, ukuran, kolom lanjutan), hak akses TTD & stempel, rapor beku memakai TTD saat disetujui, portal orang tua, pengaturan cetak, jenis ekskul, PDF, pemutakhiran dari v1.14 & v1.15. |
 | `ui18.js` … `ui111.js` | Uji tampilan di Chromium (Playwright): aplikasi asli + server emulator. |
 | `ui112.js` | Semua halaman tiap peran di HP 320 px, HP 375 px & komputer: tanpa gulir samping, tabel jadi kartu di HP, kolom nama grid nilai ramping. |
 | `ui114.js` | Halaman Pesan, Kontak & Superadmin di HP 320/375 px & komputer, masuk superadmin, tur demo superadmin, alur blast guru, detail kontak, antrean kepala sekolah. |
+| `ui115.js` | Halaman Data Kokurikuler (tema, kegiatan, kelompok), penilaian koordinator di HP, Kokurikuler Kelas wali, tabel kokurikuler di lembar rapor. |
+| `ui116.js` | Halaman Tampilan Rapor (3 tab) di HP 320/375 px & komputer, ubah urutan & kelompok, unggah logo/TTD/stempel dengan buang latar putih, tata letak cetak + pratinjau & PDF contoh, TTD di rapor wali & portal orang tua, jenis ekskul. |
 | `lama/` | Kode server versi lama, untuk menguji pemasangan versi baru di atas database lama. |
 
 Menjalankan sendiri (perlu Node.js 20 atau lebih baru):

@@ -538,9 +538,11 @@ route('/mapel', {
           <td><span class="badge">${m.kelompok}${m.agama ? ' · ' + m.agama : ''}</span></td><td class="nowrap">${tingkatMapel(m).length ? 'Kelas ' + tingkatMapel(m).join(', ') : html`<span class="muted">Semua</span>`}</td><td>${isTrue(m.aktif) ? html`<span class="badge ok">Aktif</span>` : html`<span class="badge">Nonaktif</span>`}</td>
           <td class="right" style="white-space:nowrap">${isTrue(m.aktif) ? html`<button class="btn sm ghost" data-sebar="${m.id}" title="Tambahkan ke semua rombel TA aktif">${ic('playlist_add', 'sm')}</button>` : ''}<button class="btn sm ghost" data-mapel="${m.id}" title="Ubah mapel" aria-label="Ubah mapel ${m.nama}">${ic('edit', 'sm')}</button></td></tr>`; })}</tbody></table></div></div>
         <div class="card"><div class="card-h"><h3>${ic('sports_soccer')}Ekstrakurikuler</h3><button class="btn sm primary" data-ek-baru>${ic('add', 'sm')}Ekskul</button></div>
-          <div class="col pad">${S.boot.ekskul.map(e => html`<div class="row card pad" style="box-shadow:none;border:1px solid var(--line);padding:8px 10px"><div class="grow"><b>${e.nama}</b> ${isTrue(e.wajib) ? html`<span class="badge pri">Wajib</span>` : ''}<div class="xs muted">${e.pembina || ''}</div></div>
+          <div class="col pad">${S.boot.ekskul.map(e => html`<div class="row card pad" style="box-shadow:none;border:1px solid var(--line);padding:8px 10px"><div class="grow"><b>${e.nama}</b> ${isTrue(e.wajib) ? html`<span class="badge pri">Wajib</span>` : ''}<div class="xs muted">${[e.jenis || 'Jenis belum diisi', e.pembina].filter(Boolean).join(' · ')}</div></div>
             <button class="btn sm ghost" data-ek="${e.id}" title="Ubah ekskul" aria-label="Ubah ekskul ${e.nama}">${ic('edit', 'sm')}</button><button class="btn sm ghost" data-ek-hapus="${e.id}" title="Hapus ekskul" aria-label="Hapus ekskul ${e.nama}">${ic('delete', 'sm err-t')}</button></div>`)}
-          ${!S.boot.ekskul.length ? html`<p class="small muted">Belum ada ekskul.</p>` : ''}</div></div></div>`);
+          ${!S.boot.ekskul.length ? html`<p class="small muted">Belum ada ekskul.</p>` : ''}
+          ${S.boot.ekskul.length && !S.boot.ekskul.some(e => isTrue(e.wajib) && e.jenis === 'Pramuka') ? html`<div class="alert warn small">${ic('info', 'sm')}<div>Belum ada <b>Pramuka</b> yang ditandai wajib. Ekstrakurikuler wajib di sekolah dasar adalah kepramukaan.</div></div>` : ''}</div></div></div>
+      <div class="alert info mt-12">${ic('print')}<div>Urutan mapel di rapor dan pengelompokannya (Mata Pelajaran Wajib, Pilihan, Muatan Lokal) per tingkat kelas diatur di menu <a href="#/tampilan-rapor">Tampilan Rapor</a>.</div></div>`);
     gambar();
     view.addEventListener('click', async e => {
       const mb = e.target.closest('[data-mapel],[data-mapel-baru]');
@@ -568,6 +570,7 @@ route('/mapel', {
       if (eb) {
         const x = S.boot.ekskul.find(y => y.id === eb.dataset.ek) || {};
         const v = await modal({ judul: x.id ? 'Ubah ekskul' : 'Ekskul baru', isi: html`<div class="col"><div class="field"><label>Nama</label><input class="input" name="nama" value="${x.nama || ''}"></div>
+          <div class="field"><label for="ek-jenis">Jenis</label><select class="select" id="ek-jenis" name="jenis"><option value="">Tebak dari nama</option>${JENIS_EKSKUL.map(j => html`<option ${x.jenis === j ? raw('selected') : ''}>${j}</option>`)}</select></div>
           <div class="field"><label>Pembina</label><input class="input" name="pembina" value="${x.pembina || ''}"></div><label class="check"><input type="checkbox" name="wajib" ${isTrue(x.wajib) ? raw('checked') : ''}>Ekskul wajib (mis. Pramuka)</label></div>`,
           aksi: [{ label: 'Batal', kelas: 'ghost', nilai: null }, { label: 'Simpan', kelas: 'primary', onClick: bg => API.call('simpanEkskul', Object.assign({ id: x.id }, nilaiForm(bg))) }] });
         if (v) { await segarkanBoot(); gambar(); }

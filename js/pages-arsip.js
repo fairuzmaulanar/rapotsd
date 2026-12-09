@@ -134,7 +134,8 @@ const Arsip = (() => {
   }
 
   /** Dialog pratinjau dokumen dengan tombol Cetak & Unduh PDF. */
-  function pratinjau(dok, nama, judul) {
+  async function pratinjau(dok, nama, judul) {
+    await Cetak.siapkanGambar(dok.sekolah);   // v1.16.0: logo unggahan di kop
     return modal({
       judul, lebar: 'xwide', isi: html`<div class="print-area"><div class="paper-stage">${Cetak.dokumen(dok)}</div></div>`,
       aksi: [{ label: 'Cetak', kelas: 'ghost', ikon: 'print', onClick: () => { Cetak.cetak(dok.kertas || 'A4'); return false; } },
@@ -182,8 +183,8 @@ const Arsip = (() => {
       e.mapel.forEach((m, i) => sheets.push({ nama: (i + 1) + '-' + m.singkatan, rows: [
         [...kepala, 'Nilai Akhir', 'Predikat', 'Capaian (tertinggi)', 'Capaian (perlu bimbingan)', 'Deskripsi lengkap', 'TP tertinggi', 'TP terendah', 'KKTP'],
         ...m.nilai.map(v => [...id(v), v.na === null ? '' : v.na, v.predikat, v.deskH, v.deskL, [v.deskH, v.deskL].filter(Boolean).join(' '), v.tpMax, v.tpMin, m.kktp])] }));
-      const ek = [[...kepala, 'Ekstrakurikuler', 'Predikat', 'Keterangan']];
-      e.lain.forEach(x => x.ekskul.forEach(k => ek.push([...id(x), k.nama, k.predikat, k.keterangan])));
+      const ek = [[...kepala, 'Ekstrakurikuler', 'Jenis', 'Predikat', 'Keterangan']];
+      e.lain.forEach(x => x.ekskul.forEach(k => ek.push([...id(x), k.nama, k.jenis || '', k.predikat, k.keterangan])));
       sheets.push({ nama: 'Ekstrakurikuler', rows: ek });
       sheets.push({ nama: 'Ketidakhadiran', rows: [[...kepala, 'Sakit', 'Izin', 'Tanpa Keterangan'], ...e.lain.map(x => [...id(x), x.sakit, x.izin, x.alpa])] });
       const naik = e.lain.some(x => x.naik);
@@ -250,7 +251,7 @@ route('/buku-induk', {
         } else arg = { rombel_id: pilih };
         const d = await API.call('bukuInduk', arg, { timeout: 90000 });
         if (!p.alive()) return;
-        data = d; gambar();
+        data = d; await Cetak.siapkanGambar(d.sekolah); gambar();   // v1.16.0: logo unggahan di kop
       } catch (e) { if (p.alive()) mount(stage, kosong('error', 'Buku induk gagal dimuat', e.message)); }
     };
     view.addEventListener('change', e => {

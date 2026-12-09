@@ -10,17 +10,76 @@ const Cetak = (() => {
   const ANGKA = ['', 'Satu', 'Dua', 'Tiga', 'Empat', 'Lima', 'Enam'];
   const ROMAWI = ['', 'I', 'II', 'III', 'IV', 'V', 'VI'];
 
+  /* ---------- v1.16.0: gambar rapor (logo, kop, TTD & stempel kepala sekolah) ----------
+     Isi gambar diambil dari server per id (id tidak pernah berubah isinya) dan hanya disimpan di memori tab ini,
+     tidak di penyimpanan perangkat, karena berisi tanda tangan. */
+  const GBR = new Map();
+  const gbr = id => (id && GBR.get(id)) || '';
+  function simpanGambar(peta) {
+    Object.keys(peta || {}).forEach(id => { const x = peta[id], v = typeof x === 'string' ? x : x && x.data; if (v && /^data:image\/(png|jpeg);base64,/.test(v)) GBR.set(id, v); });
+  }
+  /** Id gambar yang dipakai data rapor/dokumen: d.gambar dari server, atau langsung dari pengaturan sekolah. */
+  function idGambar(d) {
+    const s = (d && d.sekolah) || d || {};
+    return (d && d.gambar) || { logo: s.logo_id, logo_pemda: s.logo_pemda_id, kop: s.kop_id, ttd_kepsek: '', stempel: '' };
+  }
+  /** Pastikan gambar sudah dimuat sebelum lembar digambar (dipanggil sebelum Cetak.lembar / PDF). */
+  async function siapkanGambar(d) {
+    if (d && d.asetData) simpanGambar(d.asetData);
+    const ids = Object.values(idGambar(d)).filter(id => id && !GBR.has(id));
+    if (!ids.length || !S.token || S.isOrtu) return;
+    try { simpanGambar(await API.call('aset', { ids: [...new Set(ids)] }, { silent: true })); } catch (e) { /* lembar tetap tampil tanpa gambar */ }
+  }
+  /** Data URL gambar untuk satu rapor/dokumen. Logo unggahan didahulukan, URL logo lama sebagai cadangan. */
+  function gambarRapor(d) {
+    const g = idGambar(d), s = (d && d.sekolah) || d || {};
+    return { logo: gbr(g.logo) || s.logo_url || '', logo_pemda: gbr(g.logo_pemda) || s.logo_pemda_url || '', kop: gbr(g.kop),
+      ttd: gbr(g.ttd_kepsek), stempel: gbr(g.stempel) };
+  }
+  const CETAK_AWAL = { margin_atas: 14, margin_bawah: 17, margin_kiri: 15, margin_kanan: 15, posisi_ttd_kepsek: 'sejajar', isi_ttd: 'ttd_stempel',
+    tampil_nama_wali: 'ya', judul_kelompok_mapel: 'otomatis', kop_rapor: 'teks', halaman_awal: 1 };
+  /** Tata letak cetak sekolah (margin, posisi TTD, …). d.cetak dari server; pengaturan sekolah sebagai cadangan. */
+  function tataLetak(d) {
+    const o = Object.assign({}, CETAK_AWAL);
+    const sumber = (d && d.cetak) || (d && d.sekolah) || {};
+    Object.keys(CETAK_AWAL).forEach(k => { if (sumber[k] !== undefined && sumber[k] !== '') o[k] = sumber[k]; });
+    ['margin_atas', 'margin_bawah', 'margin_kiri', 'margin_kanan'].forEach(k => { const n = Number(o[k]); o[k] = n >= 5 && n <= 40 ? n : CETAK_AWAL[k]; });
+    const h = Math.round(Number(o.halaman_awal)); o.halaman_awal = h >= 1 && h <= 999 ? h : 1;
+    return o;
+  }
+  const gayaKertas = tl => `padding:${tl.margin_atas}mm ${tl.margin_kanan}mm ${tl.margin_bawah}mm ${tl.margin_kiri}mm`;
+  const gayaKaki = tl => `left:${tl.margin_kiri}mm;right:${tl.margin_kanan}mm`;
+  /** Mapel dibagi per kelompok (subjudul) bila diatur; urutan sudah dari server. */
+  function kelompokkanMapel(mapel, mode) {
+    const nama = [...new Set(mapel.map(m => m.kelompok_rapor || ''))];
+    const pakai = mode !== 'tidak' && mapel.some(m => m.kelompok_rapor) && (mode === 'selalu' || nama.length > 1);
+    if (!pakai) return [{ judul: '', items: mapel }];
+    const g = [];
+    mapel.forEach(m => { const j = m.kelompok_rapor || 'Lainnya'; if (!g.length || g[g.length - 1].judul !== j) g.push({ judul: j, items: [] }); g[g.length - 1].items.push(m); });
+    return g;
+  }
+  const disetujui = d => !!(d.status && ['disetujui', 'terkunci'].includes(d.status.status));
+  /** Ruang tanda tangan kepala sekolah: gambar TTD/stempel hanya untuk rapor yang sudah disetujui. */
+  function ruangKepsek(d, opsi, tl, gb, gaya = '') {
+    const setuju = disetujui(d);
+    const tt = setuju && tl.isi_ttd !== 'tanpa' ? gb.ttd : '', st = setuju && tl.isi_ttd === 'ttd_stempel' ? gb.stempel : '';
+    if (tt || st) return html`<div class="sp ttd-gbr" style="${gaya}">${st ? html`<img class="st" src="${st}" alt="Stempel sekolah">` : ''}${tt ? html`<img class="tt" src="${tt}" alt="Tanda tangan kepala sekolah">` : ''}</div>`;
+    return html`<div class="sp" style="display:grid;place-items:center;${gaya}">${setuju && opsi.tandaDigital ? html`<span style="font:italic 8pt Arial;color:#1d4ed8;border:1px solid #1d4ed8;padding:2px 6px;border-radius:4px">Disetujui melalui RaporKilat</span>` : ''}</div>`;
+  }
+
   function urlVerifikasi(kode) {
     return location.origin + location.pathname.replace(/index\.html$/, '') + '#/v/' + kode;
   }
-  function kop(s, opsi) {
+  function kop(s, opsi, gb) {
     if (opsi.kop === 'kosong') return html`<div style="height:30mm"></div>`;
+    gb = gb || gambarRapor(s);
+    if (gb.kop && tataLetak({ cetak: opsi.tl || s }).kop_rapor === 'gambar') return html`<div class="kop kop-gbr"><img src="${gb.kop}" alt="Kop sekolah"></div>`;
     const alamat = [s.alamat, s.desa, s.kecamatan ? 'Kec. ' + s.kecamatan : '', s.kota, s.provinsi, s.kode_pos].filter(Boolean).join(', ');
     const kontak = [s.telepon ? 'Telp. ' + s.telepon : '', s.email, s.website].filter(Boolean).join(' · ');
-    return html`<div class="kop">${s.logo_pemda_url && opsi.kop !== 'tanpaLogoDaerah' ? html`<img src="${s.logo_pemda_url}" alt="">` : html`<span style="width:64px"></span>`}
+    return html`<div class="kop">${gb.logo_pemda && opsi.kop !== 'tanpaLogoDaerah' ? html`<img src="${gb.logo_pemda}" alt="">` : html`<span style="width:64px"></span>`}
       <div class="kt">${s.pemda ? html`<div class="l1">${s.pemda}</div>` : ''}${s.dinas ? html`<div class="l1">${s.dinas}</div>` : ''}
         <div class="l2">${s.nama_sekolah}</div><div class="l3">${alamat}</div>${kontak ? html`<div class="l3">${kontak}</div>` : ''}</div>
-      ${s.logo_url ? html`<img src="${s.logo_url}" alt="">` : html`<span style="width:64px"></span>`}</div>`;
+      ${gb.logo ? html`<img src="${gb.logo}" alt="">` : html`<span style="width:64px"></span>`}</div>`;
   }
   function draf(st) {
     return st && ['disetujui', 'terkunci'].includes(st.status) ? '' :
@@ -36,15 +95,17 @@ const Cetak = (() => {
       ${baris('Nama Sekolah', s.nama_sekolah)}${baris('Semester', smt)}
       ${baris('Alamat Sekolah', s.alamat || '-')}${baris('Tahun Pelajaran', per.tahun_ajaran)}</div>`;
   }
-  function ttd(d, r, opsi) {
+  function ttd(d, r, opsi, tl, gb) {
     const tempat = d.periode.tempat_rapor || d.sekolah.kota || '';
     const tgl = d.tanggal ? tglID(d.tanggal) : '...................... ';
-    const setuju = d.status && ['disetujui', 'terkunci'].includes(d.status.status);
-    return html`<div class="rp-ttd">
-      <div><div>Mengetahui,<br>Orang Tua/Wali</div><div class="sp"></div><div>( ................................ )</div></div>
-      <div><div><br>Kepala Sekolah</div><div class="sp" style="display:grid;place-items:center">${setuju && opsi.tandaDigital ? html`<span style="font:italic 8pt Arial;color:#1d4ed8;border:1px solid #1d4ed8;padding:2px 6px;border-radius:4px">Disetujui melalui RaporKilat</span>` : ''}</div>
-        <div><b><u>${d.kepsek.nama || '................................'}</u></b><br>NIP. ${d.kepsek.nip || '-'}</div></div>
-      <div><div>${tempat}, ${tgl}<br>Wali Kelas</div><div class="sp"></div><div><b><u>${d.wali.nama || '................................'}</u></b><br>NIP. ${d.wali.nip || '-'}</div></div></div>`;
+    const ortu = atas => html`<div><div>${atas}</div><div class="sp"></div><div>( ................................ )</div></div>`;
+    const ks = atas => html`<div><div>${atas}</div>${ruangKepsek(d, opsi, tl, gb)}<div><b><u>${d.kepsek.nama || '................................'}</u></b><br>NIP. ${d.kepsek.nip || '-'}</div></div>`;
+    const wali = html`<div><div>${tempat}, ${tgl}<br>Wali Kelas</div><div class="sp"></div><div>${tl.tampil_nama_wali === 'tidak' ? '( ................................ )'
+      : html`<b><u>${d.wali.nama || '................................'}</u></b><br>NIP. ${d.wali.nip || '-'}`}</div></div>`;
+    // v1.16.0: kepala sekolah sebaris dengan wali kelas (bawaan) atau di tengah bawah
+    if (tl.posisi_ttd_kepsek === 'tengah') return html`<div class="rp-ttd" style="grid-template-columns:1fr 1fr 1fr">${ortu(html`<br>Orang Tua/Wali`)}<div></div>${wali}</div>
+      <div class="rp-ttd rp-ttd-ks">${ks(html`Mengetahui,<br>Kepala Sekolah`)}</div>`;
+    return html`<div class="rp-ttd">${ortu(html`Mengetahui,<br>Orang Tua/Wali`)}${ks(html`<br>Kepala Sekolah`)}${wali}</div>`;
   }
   function verif(d, r, opsi) {
     if (!opsi.qr || !r.kode) return '';
@@ -58,17 +119,23 @@ const Cetak = (() => {
     return html`<div class="rp-sec">Keputusan</div><p>Berdasarkan pencapaian seluruh kompetensi, peserta didik ditetapkan: <b>${r.naik === 'ya' ? 'Naik ke Kelas ' + ROMAWI[t + 1] + ' (' + ANGKA[t + 1] + ')' : 'Tinggal di Kelas ' + ROMAWI[t] + ' (' + ANGKA[t] + ')'}</b></p>`;
   }
 
+  /** v1.15.0: kolom kegiatan kokurikuler: nama kegiatan, tema, dan dimensi yang dikuatkan (rapor beku lama tanpa dimensi tetap tampil). */
+  function kokuKegiatanHtml(k) {
+    return html`<b>${k.judul || '-'}</b>${k.tema ? html`<div class="rp-kecil">Tema: ${k.tema}</div>` : ''}${(k.dimensi || []).length ? html`<div class="rp-kecil">Dimensi: ${k.dimensi.join(', ')}</div>` : ''}`;
+  }
   /** Satu lembar rapor lengkap untuk seorang siswa. */
   function lembar(d, r, opsi) {
     const judul = d.jenis === 'STS' ? 'Laporan Hasil Belajar Tengah Semester' : 'Laporan Hasil Belajar (Rapor)';
+    const tl = tataLetak(d), gb = gambarRapor(d);
     let no = 0;
-    return html`<div class="paper ${opsi.kertas === 'F4' ? 'f4' : ''}">${opsi.watermark ? draf(d.status) : ''}
-      ${kop(d.sekolah, opsi)}<div class="rp-title">${judul}</div>${identitas(d, r)}
+    return html`<div class="paper ${opsi.kertas === 'F4' ? 'f4' : ''}" style="${gayaKertas(tl)}">${opsi.watermark ? draf(d.status) : ''}
+      ${kop(d.sekolah, Object.assign({}, opsi, { tl }), gb)}<div class="rp-title">${judul}</div>${identitas(d, r)}
       <div class="rp-sec">A. Capaian Hasil Belajar (Intrakurikuler)</div>
       <table class="rp-tbl"><thead><tr><th style="width:28px">No</th><th style="width:30%">Mata Pelajaran</th><th style="width:52px">Nilai Akhir</th><th>Capaian Kompetensi</th></tr></thead>
-        <tbody>${r.mapel.map(m => html`<tr><td class="c">${++no}</td><td>${m.nama}</td><td class="c"><b>${m.na === null ? '-' : m.na}</b></td><td style="text-align:justify">${m.deskripsi || '-'}</td></tr>`)}</tbody></table>
+        <tbody>${kelompokkanMapel(r.mapel, tl.judul_kelompok_mapel).map(gp => html`${gp.judul ? html`<tr class="rp-grup"><td colspan="4">${gp.judul}</td></tr>` : ''}${gp.items.map(m => html`<tr><td class="c">${++no}</td><td>${m.nama}</td><td class="c"><b>${m.na === null ? '-' : m.na}</b></td><td style="text-align:justify">${m.deskripsi || '-'}</td></tr>`)}`)}</tbody></table>
       ${d.jenis === 'SAS' && opsi.kokurikuler !== false ? html`<div class="rp-sec">B. Kokurikuler</div>
-        <table class="rp-tbl"><tbody>${r.kokurikuler.length ? r.kokurikuler.map(k => html`<tr><td style="text-align:justify">${k.narasi}</td></tr>`) : html`<tr><td>-</td></tr>`}</tbody></table>` : ''}
+        <table class="rp-tbl"><thead><tr><th style="width:28px">No</th><th style="width:34%">Kegiatan Kokurikuler</th><th>Deskripsi Capaian</th></tr></thead>
+          <tbody>${r.kokurikuler.length ? r.kokurikuler.map((k, i) => html`<tr><td class="c">${i + 1}</td><td>${kokuKegiatanHtml(k)}</td><td style="text-align:justify">${k.narasi}</td></tr>`) : html`<tr><td class="c">1</td><td>-</td><td>-</td></tr>`}</tbody></table>` : ''}
       <div class="rp-sec">${d.jenis === 'SAS' ? 'C' : 'B'}. Ekstrakurikuler</div>
       <table class="rp-tbl"><thead><tr><th style="width:28px">No</th><th style="width:34%">Kegiatan Ekstrakurikuler</th><th style="width:90px">Predikat</th><th>Keterangan</th></tr></thead>
         <tbody>${r.ekskul.length ? r.ekskul.map((e, i) => html`<tr><td class="c">${i + 1}</td><td>${e.nama}</td><td class="c">${e.predikat || '-'}</td><td>${e.keterangan || '-'}</td></tr>`) : html`<tr><td class="c">1</td><td>-</td><td class="c">-</td><td>-</td></tr>`}</tbody></table>
@@ -77,19 +144,20 @@ const Cetak = (() => {
           <tr><td>Sakit</td><td class="c" style="width:70px">${r.absensi.sakit || 0} hari</td></tr><tr><td>Izin</td><td class="c">${r.absensi.izin || 0} hari</td></tr>
           <tr><td>Tanpa Keterangan</td><td class="c">${r.absensi.alpa || 0} hari</td></tr></tbody></table></div>
         <div><div class="rp-sec">${d.jenis === 'SAS' ? 'E' : 'D'}. Catatan Wali Kelas</div><table class="rp-tbl"><tbody><tr><td style="height:58px;text-align:justify">${r.catatan || '-'}</td></tr></tbody></table></div></div>
-      ${keputusan(d, r)}${ttd(d, r, opsi)}${verif(d, r, opsi)}
-      <div class="rp-foot"><span>${r.siswa.nama} · Kelas ${d.rombel.nama} · ${d.jenis === 'STS' ? 'Tengah ' : ''}Semester ${d.periode.semester} ${d.periode.tahun_ajaran}</span><span>RaporKilat SD</span></div></div>`;
+      ${keputusan(d, r)}${ttd(d, r, opsi, tl, gb)}${verif(d, r, opsi)}
+      <div class="rp-foot" style="${gayaKaki(tl)}"><span>${r.siswa.nama} · Kelas ${d.rombel.nama} · ${d.jenis === 'STS' ? 'Tengah ' : ''}Semester ${d.periode.semester} ${d.periode.tahun_ajaran}</span><span>RaporKilat SD</span></div></div>`;
   }
 
   /** Halaman identitas peserta didik (opsional, biasanya sekali di awal buku rapor). */
   function lembarIdentitas(d, r, opsi) {
     const s = r.siswa, baris = (no, k, v) => html`<tr><td style="width:28px;border:0">${no}.</td><td style="border:0;width:42%">${k}</td><td style="border:0;width:10px">:</td><td style="border:0">${v || '-'}</td></tr>`;
-    return html`<div class="paper ${opsi.kertas === 'F4' ? 'f4' : ''}"><div class="rp-title" style="margin-top:10mm">Identitas Peserta Didik</div>
+    const tl = tataLetak(d), gb = gambarRapor(d);
+    return html`<div class="paper ${opsi.kertas === 'F4' ? 'f4' : ''}" style="${gayaKertas(tl)}"><div class="rp-title" style="margin-top:10mm">Identitas Peserta Didik</div>
       <table class="rp-tbl" style="font-size:11pt"><tbody>
         ${baris(1, 'Nama Peserta Didik', s.nama)}${baris(2, 'NISN / NIS', (s.nisn || '-') + ' / ' + (s.nis || '-'))}
         ${baris(3, 'Tempat, Tanggal Lahir', [s.tempat_lahir, tglID(s.tanggal_lahir)].filter(Boolean).join(', '))}${baris(4, 'Jenis Kelamin', s.jk === 'P' ? 'Perempuan' : s.jk === 'L' ? 'Laki-laki' : '')}
         ${baris(5, 'Agama', s.agama)}${baris(6, 'Alamat Peserta Didik', s.alamat)}${baris(7, 'Nama Ayah', s.nama_ayah)}${baris(8, 'Nama Ibu', s.nama_ibu)}${baris(9, 'Nama Wali', s.nama_wali)}</tbody></table>
-      <div class="rp-ttd" style="grid-template-columns:1fr 1fr;margin-top:30mm"><div></div><div>${d.periode.tempat_rapor || d.sekolah.kota || ''}, ${d.tanggal ? tglID(d.tanggal) : '....................'}<br>Kepala Sekolah<div class="sp"></div><b><u>${d.kepsek.nama}</u></b><br>NIP. ${d.kepsek.nip || '-'}</div></div></div>`;
+      <div class="rp-ttd" style="grid-template-columns:1fr 1fr;margin-top:30mm"><div></div><div>${d.periode.tempat_rapor || d.sekolah.kota || ''}, ${d.tanggal ? tglID(d.tanggal) : '....................'}<br>Kepala Sekolah${ruangKepsek(d, opsi, tl, gb)}<b><u>${d.kepsek.nama}</u></b><br>NIP. ${d.kepsek.nip || '-'}</div></div></div>`;
   }
 
   function leger(lg, s, opsi = {}) {
@@ -120,7 +188,7 @@ const Cetak = (() => {
         : html`<td style="text-align:${rata};white-space:pre-line${o.bg ? ';background:#eee' : ''}${o.minH ? ';height:' + o.minH + 'pt' : ''}">${isi}</td>`;
     };
     const blok = b => {
-      if (b.t === 'kop') return kop(dok.sekolah, { kop: dok.kop || 'lengkap' });
+      if (b.t === 'kop') return kop(dok.sekolah, { kop: dok.kop || 'lengkap' }, gambarRapor(dok.sekolah));
       if (b.t === 'judul') return html`<div class="rp-title" style="${b.garis ? 'text-decoration:underline;' : ''}${b.sub ? 'margin-bottom:2px' : ''}">${b.teks}</div>${b.sub ? html`<div style="text-align:center;margin-bottom:12px">${b.sub}</div>` : ''}`;
       if (b.t === 'sek') return html`<div class="rp-sec">${b.teks}</div>`;
       if (b.t === 'par') return html`<p style="text-align:${b.rata || 'justify'};margin:0 0 6px;white-space:pre-line;line-height:1.45">${teks(runs(b))}</p>`;
@@ -164,5 +232,6 @@ const Cetak = (() => {
     st.textContent = `@media print { @page { size: ${ukuran} ${orientasi === 'landscape' && kertas !== 'F4L' ? 'landscape' : ''}; margin: 0; } }`;
     setTimeout(() => window.print(), 60);
   }
-  return { lembar, lembarIdentitas, leger, gambarQR, cetak, urlVerifikasi, dokumen, kop };
+  return { lembar, lembarIdentitas, leger, gambarQR, cetak, urlVerifikasi, dokumen, kop,
+    siapkanGambar, simpanGambar, gambarRapor, tataLetak, kelompokkanMapel, disetujui, CETAK_AWAL };
 })();

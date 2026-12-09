@@ -146,7 +146,7 @@ Tunggu 1–2 menit → muncul `Your site is live at https://USERNAME.github.io/r
 | 4 | Operator | **Rombel & Pengampu** | Buat rombel, pilih wali kelas, isi anggota, atur guru pengampu, KKTP, bobot. |
 | 5 | Guru | **Lingkup Materi & TP** | Tulis lingkup materi (LM) dan tujuan pembelajaran (TP) — bisa tempel dari Word/Excel. |
 | 6 | Guru | **Grid Nilai TP & LM**, **Nilai Sumatif** | Isi nilai seperti di Excel (panah/Enter/Tab, Ctrl+V). Tersimpan otomatis. |
-| 7 | Wali kelas | **Absensi, Ekskul & Catatan**, **Kokurikuler 8 Dimensi** | Lengkapi data non-akademik dan penilaian kokurikuler. |
+| 7 | Wali kelas | **Absensi, Ekskul & Catatan**, **Kokurikuler Kelas** | Lengkapi data non-akademik dan penilaian kokurikuler. Kegiatan lintas kelas diatur operator di **Data Kokurikuler** dan dinilai koordinator kelompok (lihat Bagian M). |
 | 8 | Wali kelas | **Leger & Rapor** → *Status & pengajuan* | Periksa leger & pratinjau, lalu **Ajukan ke Kepala Sekolah**. |
 | 9 | Kepala sekolah | **Review & Persetujuan** | Tinjau, uji petik rapor, lalu **Setujui** (konfirmasi sandi) atau **Kembalikan** dengan catatan. |
 | 10 | Operator | **Status & Kunci Rapor** | Kunci rapor yang sudah disetujui. |
@@ -359,3 +359,46 @@ di sheet Siswa, serta 3 pengaturan privasi), lalu **`pasangPemicuRutin`** (menam
   pindah/keluar/lulus lebih lama dari masa simpan (bawaan 12 bulan) bisa dihapus lewat tombol *Periksa*, atau otomatis tiap tanggal 2.
   Identitas, nilai, dan rapor tidak pernah dihapus (arsip sekolah).
 
+---
+
+## BAGIAN M — Kokurikuler (versi 1.15.0)
+
+Setelah memperbarui kode server, jalankan **`setupAppEnvironment`** sekali lagi. Fungsi ini membuat sheet `TemaKoku` dan `KelompokKoku`,
+mengisi 7 contoh tema, menambah kolom baru di sheet `Kegiatan` (tema, fase, lingkup), dan menautkan kegiatan lama ke Daftar Tema
+(teks tema lama dijadikan tema baru bila belum ada). Capaian dan catatan yang sudah diisi tidak berubah.
+
+- **Daftar Tema** (operator): menu *Kokurikuler → Data Kokurikuler → Daftar Tema*. Tema bisa untuk semua fase atau fase tertentu
+  (A = kelas 1–2, B = kelas 3–4, C = kelas 5–6) dan punya saran dimensi profil lulusan. Tema yang sudah dipakai kegiatan tidak bisa dihapus, hanya dinonaktifkan.
+- **Kegiatan per kelas** (wali kelas): menu *Kokurikuler Kelas*, seperti sebelumnya. Tema dipilih dari Daftar Tema sesuai fase kelas.
+- **Kegiatan lintas kelas** (operator): satu kegiatan untuk beberapa kelas dalam satu fase, misalnya kelas 3 dan 4. Siswa dibagi ke
+  **kelompok**, tiap kelompok punya satu guru **koordinator**. Satu siswa hanya bisa masuk satu kelompok per kegiatan.
+- **Penilaian koordinator**: koordinator membuka menu *Kokurikuler → Nilai Kokurikuler Kelompok*, memilih capaian per dimensi untuk anggota
+  kelompoknya (tersimpan otomatis). Wali kelas melihat capaian itu di *Kokurikuler Kelas* dan boleh menambah catatan untuk siswanya.
+  Kelas yang rapornya sedang diajukan atau terkunci tidak bisa diubah.
+- **Rapor**: bagian *B. Kokurikuler* berisi tabel *No · Kegiatan Kokurikuler · Deskripsi Capaian*, dengan nama tema dan dimensi di bawah nama kegiatan.
+  Siswa yang tidak masuk kelompok kegiatan lintas kelas tidak mendapat baris kegiatan itu. Rapor yang sudah disetujui tidak berubah.
+
+## BAGIAN N — Tampilan Rapor (versi 1.16.0)
+
+Setelah memperbarui kode server, jalankan **`setupAppEnvironment`** sekali lagi. Fungsi ini membuat sheet `KelompokMapel`,
+`MapelRapor`, dan `Aset`, mengisi 3 kelompok mapel bawaan (Mata Pelajaran Wajib, Mata Pelajaran Pilihan, Muatan Lokal),
+menambah kolom `jenis` di sheet `Ekskul` (diisi otomatis dari nama ekskul), dan menambah pengaturan cetak bawaan.
+Urutan mapel di rapor yang sudah ada tidak berubah sampai operator mengaturnya.
+
+Menu baru untuk operator: **Administrasi → Tampilan Rapor**, berisi tiga tab dengan pratinjau rapor di sampingnya.
+
+- **Urutan mapel**: pilih Kelas 1–6, atur kelompok tiap mapel dan naik/turunkan urutannya, lalu *Simpan untuk Kelas …* atau
+  *Simpan & terapkan ke semua kelas*. Mapel agama tampil satu baris (siswa mendapat sesuai agamanya). Nama, jumlah (maksimal 12),
+  dan urutan kelompok diubah di kartu *Kelompok mapel*. Leger dan ekspor e-Rapor ikut urutan ini. Selama ada rapor yang menunggu
+  persetujuan kepala sekolah, urutan tingkat itu (dan kelompok mapel) tidak bisa diubah. Rapor yang sudah disetujui tidak berubah.
+- **Logo, TTD & stempel**: unggah logo sekolah, logo daerah, gambar kop (opsional), tanda tangan kepala sekolah, dan stempel.
+  Foto/pindaian di kertas putih sudah cukup: gambar diperkecil dan (untuk TTD & stempel) latar putihnya dibuang di perangkat sebelum dikirim.
+  TTD dan stempel **hanya tercetak pada rapor yang sudah disetujui**, dan isinya hanya bisa dibuka operator, kepala sekolah, wali kelas,
+  serta orang tua untuk rapor anaknya. Gambar lama tetap disimpan, jadi rapor yang sudah disetujui tetap memakai gambar saat disetujui.
+  Bila nama kepala sekolah di Profil diganti, TTD baru tidak ditempel ke rapor lama yang ditandatangani kepala sekolah sebelumnya.
+- **Tata letak cetak**: margin (5–40 mm), posisi TTD kepala sekolah (sebaris dengan orang tua & wali kelas, atau di tengah bawah
+  "Mengetahui"), isi TTD (gambar TTD + stempel, TTD saja, atau kosong untuk tanda tangan basah), nama wali kelas (tampil atau dikosongkan),
+  subjudul kelompok mapel (otomatis, selalu, tidak), dan kop (disusun dari profil sekolah atau gambar kop). Berlaku untuk cetak dan PDF.
+  *Nomor halaman pertama* (bawaan 1) dipakai di PDF bila rapor dijilid di buku rapor: diisi 5, halaman tercetak "Hal. 5", "Hal. 6".
+- **Jenis ekstrakurikuler**: di *Mapel & Ekskul*, tiap ekskul punya jenis (Pramuka, Olahraga, Beladiri, Seni Musik/Tari/Rupa/Peran,
+  Keagamaan, Sains & Teknologi, Bahasa & Literasi, Lainnya). Jenis ikut ke data rapor dan lembar *Ekstrakurikuler* di ekspor e-Rapor.

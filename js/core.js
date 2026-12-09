@@ -5,7 +5,7 @@
    ============================================================ */
 'use strict';
 
-const APP_VERSI = '1.14.0';
+const APP_VERSI = '1.16.0';
 
 /* ---------- Utilitas DOM & HTML aman ---------- */
 const $ = (s, el = document) => el.querySelector(s);
@@ -155,6 +155,7 @@ function num_(v) { return num(v); }
 function fmt1(v) { return v === null || v === undefined || v === '' ? '–' : (Math.round(Number(v) * 10) / 10).toLocaleString('id-ID'); }
 const isTrue = v => v === true || v === 1 || /^(true|ya|y|1|aktif)$/i.test(String(v));
 const AGAMA = ['Islam', 'Kristen', 'Katolik', 'Hindu', 'Buddha', 'Konghucu'];
+const JENIS_EKSKUL = ['Pramuka', 'Olahraga', 'Beladiri', 'Seni Musik', 'Seni Tari', 'Seni Rupa', 'Seni Peran', 'Keagamaan', 'Sains & Teknologi', 'Bahasa & Literasi', 'Lainnya'];   // v1.16.0 (sama dengan backend)
 function sortBy(arr, f) { return arr.slice().sort((a, b) => { const x = f(a), y = f(b); return x < y ? -1 : x > y ? 1 : 0; }); }
 function unduhBlob(blob, nama) {
   const a = document.createElement('a');
@@ -244,7 +245,7 @@ const API = (() => {
   const inflight = new Map();
   const mem = new Map();
   let epoch = 0;
-  const BACA = /^(boot|bukuNilai|rombelDetail|waliData|kokurikuler|leger|raporData|progres|auditLog|daftarSiswa|ortuRapor|verifikasi|infoSekolah|ping|migrasiPindai|batch)$/;
+  const BACA = /^(boot|bukuNilai|rombelDetail|waliData|kokurikuler|dataKoku|kokuKelompok|aturRapor|aset|leger|raporData|progres|auditLog|daftarSiswa|ortuRapor|verifikasi|infoSekolah|ping|migrasiPindai|batch)$/;
 
   async function post(action, data, opt = {}) {
     if (!window.CONFIG || !CONFIG.GAS_URL || /GANTI_DENGAN/.test(CONFIG.GAS_URL)) {
@@ -795,8 +796,11 @@ const Shell = (() => {
       ['/tp', 'checklist', 'Lingkup Materi & TP'], ['/nilai', 'grid_on', 'Grid Nilai TP & LM'],
       ['/sumatif', 'fact_check', 'Nilai Sumatif (STS/SAS)'], ['/deskripsi', 'description', 'Capaian & Deskripsi']] });
     if (S.boot && (B.isWali() || S.peran('operator'))) m.push({ grp: 'Wali Kelas', items: [
-      ['/kelas', 'groups', 'Absensi, Ekskul & Catatan'], ['/kokurikuler', 'diversity_3', 'Kokurikuler 8 Dimensi'],
+      ['/kelas', 'groups', 'Absensi, Ekskul & Catatan'], ['/kokurikuler', 'diversity_3', 'Kokurikuler Kelas'],
       ['/rapor', 'assignment_turned_in', 'Leger & Rapor']] });
+    // v1.15.0: guru koordinator kelompok kokurikuler lintas kelas (operator melihat semua kelompok)
+    if (S.boot && (S.boot.kokuSaya || S.peran('operator'))) m.push({ grp: 'Kokurikuler', items: [
+      ['/koku-kelompok', 'groups_3', 'Nilai Kokurikuler Kelompok'], ...(S.peran('operator') ? [['/data-koku', 'category', 'Data Kokurikuler']] : [])] });
     if (S.peran('kepsek') || S.peran('operator')) {
       const n = (S.boot && S.boot.status || []).filter(s => s.periode_id === S.periodeId && s.status === 'diajukan').length;
       m.push({ grp: S.peran('kepsek') ? 'Kepala Sekolah' : 'Pemantauan', items: [
@@ -806,7 +810,7 @@ const Shell = (() => {
     if (S.peran('operator')) m.push({ grp: 'Administrasi', items: [
       ['/sekolah', 'apartment', 'Profil, Periode & Predikat'], ['/pengguna', 'badge', 'Pengguna & Peran'],
       ['/siswa', 'school', 'Data Siswa'], ['/buku-induk', 'import_contacts', 'Buku Induk'], ['/rombel', 'meeting_room', 'Rombel & Pengampu'],
-      ['/mapel', 'menu_book', 'Mapel & Ekskul'], ['/kunci', 'lock_clock', 'Status & Kunci Rapor'],
+      ['/mapel', 'menu_book', 'Mapel & Ekskul'], ['/tampilan-rapor', 'print', 'Tampilan Rapor'], ['/kunci', 'lock_clock', 'Status & Kunci Rapor'],
       ['/migrasi', 'move_up', 'Migrasi dari Excel/Sheets']] });
     if (S.peran('operator') || S.peran('kepsek')) m[m.length - 1].items.push(['/audit', 'history', 'Audit Log']);
     // v1.14.0: komunikasi WA/email & kontak orang tua (semua staf, isi sesuai peran)

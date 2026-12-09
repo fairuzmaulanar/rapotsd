@@ -22,6 +22,11 @@ function uji(nama, fn) {
 function ok(r) { if (!r.success) throw new Error('API gagal: ' + r.code + ' ' + r.message); return r.data; }
 function galat(r, kode, pola) { assert.strictEqual(r.success, false, 'seharusnya gagal'); if (kode) assert.strictEqual(r.code, kode, r.message); if (pola) assert.ok(pola.test(r.message), r.message); return r; }
 const bersih = x => JSON.parse(JSON.stringify(x));
+// v1.15.0 menambah kolom kokurikuler.dimensi & kokurikuler.kelompok di data rapor; isi lama lainnya harus tetap identik
+// v1.15.0/v1.16.0: kolom tambahan rapor (dimensi & kelompok kokurikuler, kelompok mapel, jenis ekskul, gambar & tata letak cetak)
+const tanpaKoku115 = d => { d = JSON.parse(JSON.stringify(d)); delete d.cetak; delete d.gambar; (d.rapor || []).forEach(r => { (r.kokurikuler || []).forEach(k => { delete k.dimensi; delete k.kelompok; });
+  (r.mapel || []).forEach(m => { delete m.kelompok_rapor; }); (r.ekskul || []).forEach(e => { delete e.jenis; }); }); return d; };
+
 
 const g = makeCtx();
 g.run('setupAppEnvironment()');
@@ -320,7 +325,7 @@ uji('database v1.10.0 tanpa setup ulang: leger & rapor identik; data surat pinda
   rombel0.forEach(r => ['STS', 'SAS'].forEach(j => {
     const l = ok(g1.req('leger', { rombel_id: r.id, periode_id: P0, jenis: j }, T1));
     assert.strictEqual(JSON.stringify({ kolom: l.kolom, rows: l.rows }), lama[r.id + j], 'leger ' + r.nama + ' ' + j);
-    assert.strictEqual(JSON.stringify(ok(g1.req('raporData', { rombel_id: r.id, periode_id: P0, jenis: j }, T1))), lama['r' + r.id + j], 'rapor ' + r.nama + ' ' + j);
+    assert.strictEqual(JSON.stringify(tanpaKoku115(ok(g1.req('raporData', { rombel_id: r.id, periode_id: P0, jenis: j }, T1)))), lama['r' + r.id + j], 'rapor ' + r.nama + ' ' + j);
   }));
   const pd = bersih(g1.run("bacaTabel_('Siswa').filter(function(s){return s.status==='pindah'})[0]"));
   assert.strictEqual(pd.sekolah_tujuan, '');
@@ -347,7 +352,9 @@ function pasangPdf() {
   const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
   globalThis.Lazy = async () => {};
   globalThis.tglID = x => { if (!x) return ''; const d = String(x).slice(0, 10).split('-'); return d.length === 3 ? Number(d[2]) + ' ' + BULAN[Number(d[1]) - 1] + ' ' + d[0] : x; };
-  globalThis.Cetak = { urlVerifikasi: k => 'https://contoh.github.io/rapotsd/#/v/' + k };
+  // v1.16.0: tata letak, gambar & kelompok mapel diambil dari cetak.js asli (bagian tanpa DOM)
+  vm.runInThisContext(fs.readFileSync(path.join(JS, 'cetak.js'), 'utf8') + '\n;globalThis.Cetak = Cetak;', { filename: 'cetak.js' });
+  Cetak.urlVerifikasi = k => 'https://contoh.github.io/rapotsd/#/v/' + k;
   globalThis.route = () => {};
   vm.runInThisContext(fs.readFileSync(path.join(JS, 'pdf-rapor.js'), 'utf8') + '\n;globalThis.PDFRapor = PDFRapor;', { filename: 'pdf-rapor.js' });
   vm.runInThisContext(fs.readFileSync(path.join(JS, 'pages-arsip.js'), 'utf8') + '\n;globalThis.Arsip = Arsip;', { filename: 'pages-arsip.js' });

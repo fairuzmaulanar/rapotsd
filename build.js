@@ -15,7 +15,7 @@ const DIR = __dirname;
 const CEK = process.argv.includes('--cek');
 const ESBUILD_VERSI = '0.28.2';   // dikunci agar hasil build sama di komputer mana pun
 const URUTAN = ['core', 'hitung-inti', 'hitung', 'grid', 'cetak', 'pages-publik', 'pages-guru', 'pages-wali',
-  'pages-kepsek', 'pages-operator', 'pages-ortu', 'pages-arsip', 'pdf-rapor', 'pages-pesan', 'pages-superadmin', 'app'];   // urutan penting, sama seperti dulu di index.html
+  'pages-kepsek', 'pages-operator', 'pages-koku', 'pages-tampilan', 'pages-ortu', 'pages-arsip', 'pdf-rapor', 'pages-pesan', 'pages-superadmin', 'app'];   // urutan penting, sama seperti dulu di index.html
 const hasil = path.join(DIR, 'js', 'app.min.js');
 let gagal = false;
 

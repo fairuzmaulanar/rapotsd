@@ -79,7 +79,7 @@ route('/kelas', {
         const cur = (wd.data[aid] || {}).ekskul || [];
         const a = wd.anggota.find(x => x.id === aid);
         const v = await modal({ judul: 'Ekstrakurikuler — ' + a.nama, lebar: 'wide', isi: html`<div class="col">${S.boot.ekskul.map(ek => { const c = cur.find(x => x.id === ek.id) || {}; return html`
-          <div class="card pad row wrap" style="box-shadow:none;border:1px solid var(--line)" data-ek="${ek.id}"><label class="check" style="min-width:180px"><input type="checkbox" ${c.id ? raw('checked') : ''}><b>${ek.nama}</b>${String(ek.wajib) === 'true' || ek.wajib === true ? html`<span class="badge">wajib</span>` : ''}</label>
+          <div class="card pad row wrap" style="box-shadow:none;border:1px solid var(--line)" data-ek="${ek.id}"><label class="check" style="min-width:180px"><input type="checkbox" ${c.id ? raw('checked') : ''}><span><b>${ek.nama}</b>${String(ek.wajib) === 'true' || ek.wajib === true ? html` <span class="badge">wajib</span>` : ''}${ek.jenis ? html`<span class="xs muted" style="display:block">${ek.jenis}</span>` : ''}</span></label>
           <select class="select" style="max-width:150px" data-p><option value="">Predikat</option>${['Sangat Baik', 'Baik', 'Cukup', 'Kurang'].map(x => html`<option ${c.predikat === x ? raw('selected') : ''}>${x}</option>`)}</select>
           <input class="input grow" data-k placeholder="Keterangan, mis. Aktif dan disiplin" value="${c.keterangan || ''}"></div>`; })}
           ${!S.boot.ekskul.length ? html`<p class="muted">Belum ada data ekskul. Operator menambahkannya di menu Mapel & Ekskul.</p>` : ''}</div>`,
@@ -119,21 +119,24 @@ route('/kelas', {
 });
 
 /* ============================================================
-   KOKURIKULER 8 DIMENSI
+   KOKURIKULER KELAS (8 dimensi profil lulusan)
+   v1.15.0: tema dari Daftar Tema; kegiatan lintas kelas (kelompok + koordinator) ikut tampil.
    ============================================================ */
 route('/kokurikuler', {
-  judul: 'Kokurikuler 8 Dimensi', shell: true, auth: 'staf',
+  judul: 'Kokurikuler Kelas', shell: true, auth: 'staf',
   async render(view, p) {
     await muatBoot();
     if (!p.alive()) return;
     const { daftar, rombel } = rombelAktif();
-    if (!rombel) return tanpaRombel(view, 'Kokurikuler 8 Dimensi');
-    mount(view, html`${kepalaHalaman('Wali kelas · Permendikdasmen 13/2025', 'Kokurikuler 8 Dimensi Profil Lulusan', 'Buat kegiatan, pilih dimensi yang dikuatkan, lalu isi capaian tiap siswa. Narasi rapor tersusun otomatis.')}
+    if (!rombel) return tanpaRombel(view, 'Kokurikuler Kelas');
+    mount(view, html`${kepalaHalaman('Wali kelas · Permendikdasmen 13/2025', 'Kokurikuler 8 Dimensi Profil Lulusan', 'Buat kegiatan kelas dari Daftar Tema, pilih dimensi yang dikuatkan, lalu isi capaian tiap siswa. Kegiatan lintas kelas dinilai guru koordinator kelompoknya. Narasi rapor tersusun otomatis.')}
       ${ctxRombel(daftar, rombel)}<div data-isi>${skeleton(6)}</div>`);
     ikatPilihRb(view);
     const arg = { rombel_id: rombel.id, periode_id: S.periodeId };
     let kd = null, aktifId = S.ctx.kegiatan || null;
     const dim = id => S.boot.dimensi.find(d => d.id === id) || {};
+    const semuaKeg = () => kd.kegiatan.concat(kd.lintas || []);
+    const fase = rombel.fase || '';
     const kirim = (keg, a, d, v) => {
       if (d === '_catatan') { if (v) keg.catatan[a] = v; else delete keg.catatan[a]; }
       else { keg.nilai[a] = keg.nilai[a] || {}; if (v) keg.nilai[a][d] = v; else delete keg.nilai[a][d]; }
@@ -143,48 +146,57 @@ route('/kokurikuler', {
     const formKegiatan = async keg => {
       const v = await modal({ judul: keg ? 'Ubah kegiatan' : 'Kegiatan kokurikuler baru', lebar: 'wide', isi: html`<div class="col gap-12">
         <div class="form-grid"><div class="field span2"><label>Judul kegiatan</label><input class="input" name="judul" value="${keg ? keg.judul : ''}" placeholder="Mis. Kebun Sekolahku Hijau"></div>
-          <div class="field"><label>Tema</label><input class="input" name="tema" value="${keg ? keg.tema : ''}" placeholder="Mis. Peduli Lingkungan"></div></div>
+          <div class="field"><label>Tema (Fase ${fase})</label><select class="select" name="tema_id" data-tema-sel>${pilihanTema(fase, keg ? keg.tema_id : '', keg && !keg.tema_id ? keg.tema : '')}</select>
+            ${!temaUntukFase(fase).length ? html`<span class="xs warn-t">Daftar Tema masih kosong. Minta operator mengisinya di menu Data Kokurikuler.</span>` : ''}</div></div>
         <div class="field"><label>Deskripsi singkat (opsional)</label><textarea class="textarea" name="deskripsi" rows="2">${keg ? keg.deskripsi : ''}</textarea></div>
-        <div class="field"><label>Dimensi profil lulusan yang dikuatkan</label><div class="grid2">${S.boot.dimensi.map(d => html`<label class="check card pad" style="box-shadow:none;border:1px solid var(--line)"><input type="checkbox" name="dimensi_ids" data-multi="1" value="${d.id}" ${keg && keg.dimensi_ids.includes(d.id) ? raw('checked') : ''}>${d.nama}</label>`)}</div></div></div>`,
-        aksi: [{ label: 'Batal', kelas: 'ghost', nilai: null }, { label: 'Simpan kegiatan', kelas: 'primary', onClick: bg => API.call('simpanKegiatan', Object.assign({}, arg, { id: keg ? keg.id : undefined }, nilaiForm(bg))) }] });
+        ${pilihDimensi(keg ? keg.dimensi_ids : [])}</div>`,
+        onBuka: ikatSaranDimensi,
+        aksi: [{ label: 'Batal', kelas: 'ghost', nilai: null }, { label: 'Simpan kegiatan', kelas: 'primary', onClick: bg => {
+          const f = nilaiForm(bg), opsi = $('[data-tema-sel]', bg).selectedOptions[0];
+          if (opsi && opsi.dataset.teks) f.tema = opsi.dataset.teks;
+          if (!f.tema_id && !f.tema) { toast('Pilih tema kegiatan.', 'warn'); return false; }
+          return API.call('simpanKegiatan', Object.assign({}, arg, { id: keg ? keg.id : undefined }, f));
+        } }] });
       if (v) { toast('Kegiatan disimpan.', 'ok'); aktifId = v.id; S.ctx.kegiatan = v.id; S.simpanCtx(); API.invalidate('kokurikuler'); render(); }
     };
     const gambar = () => {
       const kunci = !kd.bisaTulis || ['diajukan', 'disetujui', 'terkunci'].includes(kd.status.SAS.status);
-      const keg = kd.kegiatan.find(k => k.id === aktifId) || kd.kegiatan[0];
+      const semua = semuaKeg();
+      const keg = semua.find(k => k.id === aktifId) || semua[0];
       aktifId = keg && keg.id;
-      const dis = kunci ? raw('disabled') : '';
+      const lintas = keg && keg.lingkup === 'kelompok';
+      // kegiatan lintas kelas: capaian hanya oleh koordinator kelompoknya; wali kelas boleh menulis catatan
+      const anggota = lintas ? kd.anggota.filter(a => keg.peserta[a.id]) : kd.anggota;
+      const sasKunci = ['diajukan', 'disetujui', 'terkunci'].includes(kd.status.SAS.status);
+      const disNilai = a => (lintas ? sasKunci || !keg.peserta[a.id].bisaNilai : kunci) ? raw('disabled') : '';
+      const disCat = (lintas ? sasKunci || !keg.bisaCatatan : kunci) ? raw('disabled') : '';
+      const bisaIsiSemua = !kunci && !lintas;
       mount($('[data-isi]', view), html`${kunci ? html`<div class="alert warn mb-12">${ic('lock')}<div>Data terkunci atau mode lihat saja.</div></div>` : ''}
         <div class="row wrap mb-12">${kd.kegiatan.map(k => html`<button class="btn ${k.id === aktifId ? 'primary' : 'ghost'}" data-pilih="${k.id}">${ic('diversity_3', 'sm')}${k.judul}</button>`)}
+          ${(kd.lintas || []).map(k => html`<button class="btn ${k.id === aktifId ? 'primary' : 'ghost'}" data-pilih="${k.id}" title="Kegiatan lintas kelas">${ic('hub', 'sm')}${k.judul}</button>`)}
           ${!kunci ? html`<button class="btn ghost" data-baru>${ic('add', 'sm')}Kegiatan baru</button>` : ''}</div>
         ${!keg ? kosong('diversity_3', 'Belum ada kegiatan kokurikuler', 'Buat kegiatan pertama, mis. proyek kebun sekolah, lalu nilai capaian per dimensi.', !kunci ? html`<button class="btn primary" data-baru>${ic('add', 'sm')}Buat kegiatan</button>` : '') : html`
-        <div class="card"><div class="card-h"><div><h3>${keg.judul}</h3><div class="small muted">${keg.tema || ''} · ${keg.dimensi_ids.map(d => dim(d).nama).join(', ')}</div></div>
-          ${!kunci ? html`<div class="row"><button class="btn sm ghost" data-ubah>${ic('edit', 'sm')}Ubah</button><button class="btn sm ghost" data-hapus>${ic('delete', 'sm err-t')}Hapus</button></div>` : ''}</div>
-          <div class="tbl-wrap"><table class="tbl"><thead><tr><th class="c">No</th><th>Nama</th>${keg.dimensi_ids.map(d => html`<th style="min-width:150px">${dim(d).nama}
-            ${!kunci ? html`<select class="select mini" data-isisemua="${d}"><option value="">Isi semua…</option>${labelKoku().map(c => html`<option>${c}</option>`)}</select>` : ''}</th>`)}
+        ${lintas ? html`<div class="alert info mb-12">${ic('hub')}<div><b>Kegiatan lintas kelas Fase ${keg.fase}.</b> Capaian diisi guru koordinator kelompok masing-masing siswa. Anda bisa melihatnya dan menambah catatan proses untuk siswa kelas ini.</div></div>` : ''}
+        <div class="card"><div class="card-h"><div><h3>${keg.judul}${lintas ? html` <span class="badge pri">Lintas kelas</span>` : ''}</h3><div class="small muted">Tema: ${keg.tema || '–'} · ${keg.dimensi_ids.map(d => dim(d).nama).join(', ')}</div></div>
+          ${!kunci && !lintas ? html`<div class="row"><button class="btn sm ghost" data-ubah>${ic('edit', 'sm')}Ubah</button><button class="btn sm ghost" data-hapus>${ic('delete', 'sm err-t')}Hapus</button></div>` : ''}</div>
+          <div class="tbl-wrap"><table class="tbl"><thead><tr><th class="c">No</th><th>Nama</th>${lintas ? html`<th>Kelompok</th>` : ''}${keg.dimensi_ids.map(d => html`<th style="min-width:150px">${dim(d).nama}
+            ${bisaIsiSemua ? html`<select class="select mini" data-isisemua="${d}"><option value="">Isi semua…</option>${labelKoku().map(c => html`<option>${c}</option>`)}</select>` : ''}</th>`)}
             <th style="min-width:260px">Catatan proses</th></tr></thead>
-            <tbody>${kd.anggota.map(a => html`<tr data-aid="${a.id}"><td class="c muted">${a.no_absen}</td><td><b>${a.nama}</b></td>
-              ${keg.dimensi_ids.map(d => { const v = ((keg.nilai || {})[a.id] || {})[d] || ''; return html`<td><select class="select" data-d="${d}" ${dis}><option value="">–</option>${labelKoku().map(c => html`<option ${v === c ? raw('selected') : ''}>${c}</option>`)}</select></td>`; })}
-              <td><input class="input" data-d="_catatan" value="${(keg.catatan || {})[a.id] || ''}" placeholder="Mis. Memimpin kelompok dengan baik" ${dis}></td></tr>`)}</tbody></table></div></div>
+            <tbody>${anggota.map(a => html`<tr data-aid="${a.id}"><td class="c muted">${a.no_absen}</td><td><b>${a.nama}</b></td>
+              ${lintas ? html`<td class="small">${keg.peserta[a.id].kelompok}<div class="xs muted">${keg.peserta[a.id].koordinator}</div></td>` : ''}
+              ${keg.dimensi_ids.map(d => { const v = ((keg.nilai || {})[a.id] || {})[d] || ''; return html`<td><select class="select" data-d="${d}" ${disNilai(a)}><option value="">–</option>${labelKoku().map(c => html`<option ${v === c ? raw('selected') : ''}>${c}</option>`)}</select></td>`; })}
+              <td><input class="input" data-d="_catatan" value="${(keg.catatan || {})[a.id] || ''}" placeholder="Mis. Memimpin kelompok dengan baik" ${disCat}></td></tr>`)}</tbody></table></div></div>
         <div class="card pad mt-12"><h3 class="row">${ic('auto_stories')}Pratinjau narasi rapor</h3><div class="col mt-12 small" data-narasi></div></div>`}`);
       if (keg) narasi(keg);
     };
     const narasi = keg => {
       const el = $('[data-narasi]', view); if (!el) return;
-      const ok = /^(ya|true)$/i.test(String(S.pengaturan.deskripsi_nama || ''));
-      mount(el, html`${kd.anggota.slice(0, 4).map(a => {
-        const v = (keg.nilai || {})[a.id] || {}, grup = {};
-        Object.keys(v).forEach(d => { (grup[v[d]] = grup[v[d]] || []).push(dim(d).nama); });
-        const bag = labelKoku().filter(c => grup[c]).map(c => c.toLowerCase() + ' pada dimensi ' + (grup[c].length > 1 ? grup[c].slice(0, -1).join(', ') + ' dan ' + grup[c].slice(-1) : grup[c][0]));
-        const subj = ok ? 'Ananda ' + (a.panggilan || String(a.nama).split(' ')[0]) : 'Ananda';
-        const t = bag.length ? subj + ' menunjukkan capaian ' + (bag.length > 1 ? bag.slice(0, -1).join('; ') + ', serta ' + bag.slice(-1) : bag[0]) + ' melalui kegiatan "' + keg.judul + '".' : '';
-        const cat = (keg.catatan || {})[a.id];
-        return html`<div><b>${a.nama}:</b> ${[t, cat ? (/[.!?]$/.test(cat) ? cat : cat + '.') : ''].filter(Boolean).join(' ') || html`<span class="muted">belum diisi</span>`}</div>`;
-      })}${kd.anggota.length > 4 ? html`<div class="muted xs">…dan ${kd.anggota.length - 4} siswa lain.</div>` : ''}`);
+      const ang = keg.lingkup === 'kelompok' ? kd.anggota.filter(a => keg.peserta[a.id]) : kd.anggota;
+      mount(el, html`${ang.slice(0, 4).map(a => html`<div><b>${a.nama}:</b> ${narasiKokuTeks(keg, a) || html`<span class="muted">belum diisi</span>`}</div>`)}${ang.length > 4 ? html`<div class="muted xs">…dan ${ang.length - 4} siswa lain.</div>` : ''}`);
     };
     const isi = $('[data-isi]', view);
     isi.addEventListener('change', e => {
-      const keg = kd.kegiatan.find(k => k.id === aktifId);
+      const keg = semuaKeg().find(k => k.id === aktifId);
       if (e.target.dataset.isisemua) {
         const d = e.target.dataset.isisemua, v = e.target.value;
         if (!v) return;
@@ -208,7 +220,8 @@ route('/kokurikuler', {
     await API.swr('kokurikuler', arg, d => {
       if (!p.alive()) return;
       kd = d;
-      kd.kegiatan.forEach(k => Simpan.pending('koku|' + k.id).forEach(c => {
+      kd.lintas = kd.lintas || [];
+      semuaKeg().forEach(k => Simpan.pending('koku|' + k.id).forEach(c => {
         if (c.d === '_catatan') k.catatan[c.a] = c.v; else { k.nilai[c.a] = k.nilai[c.a] || {}; k.nilai[c.a][c.d] = c.v; }
       }));
       gambar();
@@ -347,6 +360,7 @@ async function tabRapor(isi, arg, p) {
   mount(isi, html`<div class="split"><div><div class="card toolbar mb-12 no-print" data-nav></div><div class="print-area"><div class="paper-stage" data-stage>${skeleton(6)}</div></div></div><div class="side-panel" data-side></div></div>`);
   const stage = $('[data-stage]', isi);
   const gambar = async () => {
+    await Cetak.siapkanGambar(data);   // v1.16.0: logo, kop, TTD & stempel
     const r = data.rapor;
     if (!r.length) { mount(stage, kosong('person_off', 'Belum ada siswa', '')); return; }
     const opsi = Object.assign({}, OpsiCetak, { kertas: OpsiCetak.kertas || S.pengaturan.kertas || 'A4' });

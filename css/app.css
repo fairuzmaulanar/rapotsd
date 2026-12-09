@@ -297,6 +297,7 @@ dialog.modal::backdrop { background: rgba(15, 23, 42, .5); backdrop-filter: blur
 .rp-id { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; font-size: 10.5pt; margin-bottom: 10px; }
 .rp-id div { display: grid; grid-template-columns: 120px 10px 1fr; }
 .rp-sec { font-weight: bold; margin: 12px 0 4px; font-size: 11pt; }
+.rp-kecil { font-size: 9pt; margin-top: 2px; }
 .rp-tbl { width: 100%; border-collapse: collapse; font-size: 10.5pt; }
 .rp-tbl th, .rp-tbl td { border: 1px solid #000; padding: 4px 6px; vertical-align: top; }
 .rp-tbl th { background: #eee; text-align: center; font-weight: bold; }
@@ -671,3 +672,35 @@ p, li { text-wrap: pretty; }
 fieldset.field { border: 0; padding: 0; margin: 0; min-width: 0; }
 fieldset.field legend { padding: 0; margin-bottom: 6px; }
 .seg button:disabled { opacity: .45; cursor: not-allowed; }
+/* v1.16.0: subjudul kelompok mapel, gambar kop, TTD & stempel kepala sekolah */
+.rp-tbl tr.rp-grup td { font-weight: bold; background: #f3f3f3; }
+.kop.kop-gbr { display: block; padding-bottom: 4px; }
+.kop.kop-gbr img { width: 100%; height: auto; max-height: 45mm; object-fit: contain; display: block; margin: 0 auto; }
+.rp-ttd-ks { grid-template-columns: 1fr; width: 34%; margin: 6px auto 0; }
+.rp-ttd .ttd-gbr { position: relative; display: grid; place-items: center; }
+.ttd-gbr .tt { position: relative; z-index: 1; max-height: 68px; max-width: 85%; object-fit: contain; }
+.ttd-gbr .st { position: absolute; z-index: 0; width: 26mm; height: 26mm; object-fit: contain; left: calc(50% - 24mm); top: 50%; transform: translateY(-38%); opacity: .9; }
+/* v1.16.0 · halaman Tampilan Rapor (operator) */
+.pratinjau-tl { position: sticky; top: calc(var(--head-h) + 12px); }
+.pratinjau-tl .paper-stage { max-height: calc(100vh - var(--head-h) - 170px); padding: 12px; border-radius: 0 0 var(--r-lg) var(--r-lg); }
+.pratinjau-tl .pv-alat { padding: 8px 16px; border-bottom: 1px solid var(--line); }
+.pratinjau-tl .paper-stage > * { flex-shrink: 0; }   /* tinggi panggung dibatasi: kertas jangan ikut menyusut */
+.urut-grup { border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; }
+.urut-judul { padding: 8px 12px; background: var(--surface-2); font-weight: 700; }
+.urut-baris { display: flex; align-items: center; gap: 8px 10px; padding: 8px 12px; border-top: 1px solid var(--line); }
+.urut-baris .grow { min-width: 0; overflow-wrap: anywhere; }
+.urut-baris .select { width: auto; max-width: 220px; }
+.urut-no { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--primary-50); color: var(--primary-d); font-weight: 700; font-size: 0.8125rem; }
+.gbr-kotak { flex: none; width: 140px; height: 110px; border: 1px solid var(--line); border-radius: var(--r); display: grid; place-items: center; overflow: hidden;
+  background: repeating-conic-gradient(#eceef3 0 25%, #fff 0 50%) 0 0 / 16px 16px; }
+.gbr-kotak.lebar { width: 100%; max-width: 360px; }
+.gbr-kotak img { max-width: 94%; max-height: 100px; object-fit: contain; }
+.form-grid.mg-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 64em) { .pratinjau-tl { position: static; } .pratinjau-tl .paper-stage { max-height: 70vh; } }
+@media (max-width: 45em) {
+  .urut-baris { flex-wrap: wrap; padding: 8px 10px; }
+  .urut-baris .grow { flex: 1 1 calc(100% - 40px); }
+  .urut-baris .select { flex: 1 1 0; max-width: none; }
+  .gbr-kotak { width: 100%; }
+  .form-grid.mg-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

@@ -88,6 +88,7 @@ route('/portal', {
           <p class="xs muted mt-12">Kurikulum Merdeka menekankan perkembangan tiap anak, bukan peringkat. Bandingkan capaian dengan KKTP, bukan dengan teman.</p></div>`);
       }
       if (tab === 'lembar') {
+        Cetak.simpanGambar(x.asetData);   // v1.16.0: logo, TTD & stempel ikut dikirim bersama rapor
         const opsi = { kertas: x.sekolah.kertas || 'A4', kop: 'lengkap', qr: true, kokurikuler: true, identitas: false, tandaDigital: true };
         mount(box, html`<div class="toolbar card mb-12 no-print"><span class="small muted">Tampilan sama dengan rapor cetak. Untuk PDF: Cetak → "Simpan sebagai PDF".</span><span class="grow"></span>
           <div class="seg" data-kertas>${['A4', 'F4'].map(k => html`<button data-v="${k}" class="${opsi.kertas === k ? 'on' : ''}">${k}</button>`)}</div>
@@ -115,6 +116,7 @@ route('/portal', {
         // P4.3: PDF langsung tanpa dialog cetak (nyaman di HP); bila gagal, beralih ke dialog cetak
         ud.classList.add('busy');
         const opsi = { kertas: d.isi.sekolah.kertas || 'A4', kop: 'lengkap', qr: true, kokurikuler: true, identitas: false, tandaDigital: true };
+        Cetak.simpanGambar(d.isi.asetData);
         try { await PDFRapor.unduhSatu(d.isi, d.isi.rapor, opsi); toast('PDF rapor diunduh.', 'ok'); }
         catch (ex) { toast('PDF tidak dapat dibuat di perangkat ini. Membuka dialog cetak…', 'warn'); cetakLembar(); }
         finally { ud.classList.remove('busy'); }

@@ -88,9 +88,11 @@ const PDFRapor = (() => {
     const bersih = pembersih(F.r);
     const [mmW, mmH] = KERTAS[meta.kertas] || KERTAS.A4;
     const W = mmW * PT_MM, H = mmH * PT_MM;
-    const M = { atas: 14 * PT_MM, bawah: 17 * PT_MM, kiri: 15 * PT_MM, kanan: 15 * PT_MM };
+    // v1.16.0: margin rapor diatur sekolah (menu Tampilan Rapor); dokumen lain memakai bawaan
+    const mg = meta.margin || {}, mm = (v, d) => (Number(v) >= 5 && Number(v) <= 40 ? Number(v) : d) * PT_MM;
+    const M = { atas: mm(mg.margin_atas, 14), bawah: mm(mg.margin_bawah, 17), kiri: mm(mg.margin_kiri, 15), kanan: mm(mg.margin_kanan, 15) };
     const LEBAR = W - M.kiri - M.kanan;
-    const HITAM = rgb(0, 0, 0), ABU = rgb(0.933, 0.933, 0.933), ABU_TUA = rgb(0.27, 0.27, 0.27);
+    const HITAM = rgb(0, 0, 0), ABU = rgb(0.933, 0.933, 0.933), ABU_MUDA = rgb(0.953, 0.953, 0.953), ABU_TUA = rgb(0.27, 0.27, 0.27);
     const halaman = [];
     let pg = null, y = 0, kaki = meta.kaki || '', draf = !!meta.draf, berKaki = true;
     const Y = v => H - v;
@@ -196,7 +198,11 @@ const PDFRapor = (() => {
     function tabel(kolom, isi, o = {}) {
       const size = o.size || 10.5, lh = size * 1.3, padV = 3, padH = 4.5;
       const x0 = o.x === undefined ? M.kiri : o.x, lebar = lebarKolom(kolom, o.w || LEBAR);
-      const siapkan = (row, kepala) => row.map((c, i) => {
+      const totalW = lebar.reduce((a, b) => a + b, 0);
+      // v1.16.0: baris {penuh: 'teks'} = satu sel selebar tabel (subjudul kelompok mapel)
+      const siapkan = (row, kepala) => !Array.isArray(row)
+        ? [{ baris: bungkus([{ t: row.penuh, f: 'b' }], size, totalW - 2 * padH), size, rata: 'left', bg: ABU_MUDA, minH: 0, penuh: true }]
+        : row.map((c, i) => {
         const sel = c !== null && typeof c === 'object' ? c : { t: c };
         const runs = sel.runs || [{ t: sel.t === null || sel.t === undefined ? '' : String(sel.t), f: sel.f || (kepala ? 'b' : 'r') }];
         return { baris: bungkus(runs, sel.size || size, lebar[i] - 2 * padH), size: sel.size || size, rata: sel.rata || (kepala ? 'center' : kolom[i].rata || 'left'), bg: kepala || sel.bg ? ABU : null, minH: sel.minH || 0 };
@@ -205,7 +211,7 @@ const PDFRapor = (() => {
       const gambar = (sel, h) => {
         let x = x0;
         sel.forEach((c, i) => {
-          const w = lebar[i];
+          const w = c.penuh ? totalW : lebar[i];
           if (c.bg) pg.drawRectangle({ x, y: Y(y + h), width: w, height: h, color: c.bg });
           c.baris.forEach((b, j) => tulisBaris(b, x + padH, y + padV + j * c.size * 1.3, w - 2 * padH, c.size, c.rata));
           pg.drawRectangle({ x, y: Y(y + h), width: w, height: h, borderColor: HITAM, borderWidth: 0.75 });
@@ -221,6 +227,8 @@ const PDFRapor = (() => {
       isi.forEach((row, n) => {
         let sel = n === 0 ? baris1 : siapkan(row);
         let h = tinggi(sel);
+        // subjudul jangan tertinggal sendirian di bawah halaman
+        if (sel[0] && sel[0].penuh && isi[n + 1] && h + lh * 2 + 2 * padV > sisa()) { baru(); pasangKepala(); }
         let jaga = 0;
         while (h > sisa() && jaga++ < 50) {
           const muat = Math.floor((sisa() - 2 * padV) / lh);
@@ -281,7 +289,16 @@ const PDFRapor = (() => {
         const atasMulai = y0 + (nAtas - atasK[i].length) * lh;
         atasK[i].forEach((b, j) => { if (b) tulisBaris(b, x, atasMulai + j * lh, w, size, 'center'); });
         const yRuang = y0 + nAtas * lh;
-        if (k.cap) {
+        // v1.16.0: stempel (di kiri, agak besar) lalu tanda tangan di atasnya
+        if (k.stempel) {
+          const sk = Math.min(72 / k.stempel.width, 72 / k.stempel.height), sw = k.stempel.width * sk, shh = k.stempel.height * sk;
+          pg.drawImage(k.stempel, { x: x + w / 2 - 68 + (72 - sw) / 2, y: Y(yRuang + ruang / 2 + shh * 0.62), width: sw, height: shh, opacity: 0.9 });   // sedikit ke bawah: menutup sebagian nama, bukan jabatan
+        }
+        if (k.ttdGbr) {
+          const sk = Math.min(w * 0.85 / k.ttdGbr.width, (ruang + 4) / k.ttdGbr.height), tw = k.ttdGbr.width * sk, th = k.ttdGbr.height * sk;
+          pg.drawImage(k.ttdGbr, { x: x + (w - tw) / 2, y: Y(yRuang + ruang / 2 + th / 2), width: tw, height: th });
+        }
+        if (k.cap && !k.ttdGbr && !k.stempel) {
           const t = 'Disetujui melalui RaporKilat', s2 = 8, tw = F.i.widthOfTextAtSize(t, s2), biru = rgb(0.114, 0.306, 0.847);
           const cx = x + w / 2 - tw / 2 - 4.5, cy = yRuang + ruang / 2 - 7;
           pg.drawRectangle({ x: cx, y: Y(cy + 14), width: tw + 9, height: 14, borderColor: biru, borderWidth: 0.75 });
@@ -327,12 +344,24 @@ const PDFRapor = (() => {
     }
 
     /** Kop sekolah: logo kiri (daerah) & kanan (sekolah), teks di tengah, garis ganda. */
-    async function kop(s, jenisKop) {
+    async function kop(s, jenisKop, gb, tl) {
       pastikan(80);
       if (jenisKop === 'kosong') { y += 30 * PT_MM; return; }
+      // v1.16.0: logo & gambar kop unggahan (data URL) didahulukan; URL logo lama sebagai cadangan
+      gb = gb || (typeof Cetak !== 'undefined' ? Cetak.gambarRapor(s) : { logo: s.logo_url, logo_pemda: s.logo_pemda_url });
+      tl = tl || (typeof Cetak !== 'undefined' ? Cetak.tataLetak({ cetak: s }) : {});
+      if (gb.kop && tl.kop_rapor === 'gambar') {
+        const g = await gambar(gb.kop);
+        if (g) {
+          const sk = Math.min(LEBAR / g.width, 45 * PT_MM / g.height), w = g.width * sk, h = g.height * sk;
+          pg.drawImage(g, { x: M.kiri + (LEBAR - w) / 2, y: Y(y + h), width: w, height: h });
+          y += h + 7.5;
+          return;
+        }
+      }
       const LG = 48, celah = 9;
       const [gKiri, gKanan] = await Promise.all([
-        gambar(s.logo_pemda_url && jenisKop !== 'tanpaLogoDaerah' ? s.logo_pemda_url : ''), gambar(s.logo_url || '')]);
+        gambar(gb.logo_pemda && jenisKop !== 'tanpaLogoDaerah' ? gb.logo_pemda : ''), gambar(gb.logo || '')]);
       const alamat = [s.alamat, s.desa, s.kecamatan ? 'Kec. ' + s.kecamatan : '', s.kota, s.provinsi, s.kode_pos].filter(Boolean).join(', ');
       const kontak = [s.telepon ? 'Telp. ' + s.telepon : '', s.email, s.website].filter(Boolean).join(' · ');
       const wT = LEBAR - 2 * (LG + celah), xT = M.kiri + LG + celah;
@@ -365,9 +394,11 @@ const PDFRapor = (() => {
     /** Selesaikan: kaki halaman (nama · kelas … | RaporKilat SD · Hal. x/n) lalu simpan. */
     async function simpan(info) {
       const berKaki = halaman.filter(h => h.berKaki), n = berKaki.length;
+      // v1.16.0: nomor halaman pertama rapor (untuk dijilid di buku rapor) → "Hal. 5", "Hal. 6", …
+      const awal = Math.round(Number(mg.halaman_awal)) > 1 ? Math.min(999, Math.round(Number(mg.halaman_awal))) : 1;
       berKaki.forEach((h, i) => {
         const s = 8, yy = 8 * PT_MM + 2;
-        const kanan = 'RaporKilat SD' + (n > 1 ? ' · Hal. ' + (i + 1) + '/' + n : '');
+        const kanan = 'RaporKilat SD' + (awal > 1 ? ' · Hal. ' + (awal + i) : n > 1 ? ' · Hal. ' + (i + 1) + '/' + n : '');
         const kiri = bersih(h.kaki);
         const wKanan = F.s.widthOfTextAtSize(kanan, s);
         let tk = kiri;
@@ -385,7 +416,7 @@ const PDFRapor = (() => {
     }
 
     return {
-      F, W, H, M, LEBAR, bersih, bungkus, tulisBaris, paragraf, tabel, daftar, judulBagian, ttd, kop, judul, qr, simpan, baru, pastikan,
+      F, W, H, M, LEBAR, bersih, bungkus, tulisBaris, paragraf, tabel, daftar, judulBagian, ttd, kop, judul, qr, simpan, baru, pastikan, gambar,
       get y() { return y; }, set y(v) { y = v; }, get pg() { if (!pg) baru(); return pg; }, sisa,
       atur(o) { if (o.kaki !== undefined) kaki = o.kaki; if (o.draf !== undefined) draf = o.draf; if (o.berKaki !== undefined) berKaki = o.berKaki; },
       garis(x1, yy, x2, o = {}) { pg.drawLine({ start: { x: x1, y: Y(yy) }, end: { x: x2, y: Y(yy) }, thickness: o.tebal || 0.75, color: o.warna || HITAM, dashArray: o.putus }); },
@@ -409,7 +440,19 @@ const PDFRapor = (() => {
       ['Tempat, Tanggal Lahir', [s.tempat_lahir, tglID_(s.tanggal_lahir)].filter(Boolean).join(', ')],
       ['Jenis Kelamin', s.jk === 'P' ? 'Perempuan' : s.jk === 'L' ? 'Laki-laki' : ''], ['Agama', s.agama], ['Alamat Peserta Didik', s.alamat],
       ['Nama Ayah', s.nama_ayah], ['Nama Ibu', s.nama_ibu], ['Nama Wali', s.nama_wali]], { nomor: true, lebarLabel: 190, size: 11 });
-    m.ttd([null, { atas: [(d.periode.tempat_rapor || d.sekolah.kota || '') + ', ' + (d.tanggal ? tglID_(d.tanggal) : '....................'), 'Kepala Sekolah'], nama: d.kepsek.nama, nip: d.kepsek.nip }], { jarak: 30 * PT_MM, size: 11 });
+    m.ttd([null, Object.assign({ atas: [(d.periode.tempat_rapor || d.sekolah.kota || '') + ', ' + (d.tanggal ? tglID_(d.tanggal) : '....................'), 'Kepala Sekolah'], nama: d.kepsek.nama, nip: d.kepsek.nip },
+      await gambarKepsek(m, d, opsi))], { jarak: 30 * PT_MM, size: 11 });
+  }
+
+  /** v1.16.0: gambar TTD & stempel kepala sekolah (hanya rapor yang sudah disetujui, sesuai pengaturan sekolah). */
+  async function gambarKepsek(m, d, opsi) {
+    const setuju = d.status && ['disetujui', 'terkunci'].includes(d.status.status);
+    const tl = Cetak.tataLetak(d), gb = Cetak.gambarRapor(d);
+    const o = { cap: setuju && !!opsi.tandaDigital };
+    if (!setuju) return o;
+    if (tl.isi_ttd !== 'tanpa' && gb.ttd) o.ttdGbr = await m.gambar(gb.ttd);
+    if (tl.isi_ttd === 'ttd_stempel' && gb.stempel) o.stempel = await m.gambar(gb.stempel);
+    return o;
   }
 
   async function tulisRapor(m, d, r, opsi) {
@@ -418,7 +461,8 @@ const PDFRapor = (() => {
     m.atur({ kaki: r.siswa.nama + ' · Kelas ' + rb.nama + ' · ' + (sas ? '' : 'Tengah ') + 'Semester ' + per.semester + ' ' + per.tahun_ajaran,
       draf: !!opsi.watermark && !setuju, berKaki: true });
     m.baru();
-    await m.kop(d.sekolah, opsi.kop);
+    const tl = Cetak.tataLetak(d);
+    await m.kop(d.sekolah, opsi.kop, Cetak.gambarRapor(d), tl);
     m.judul(sas ? 'Laporan Hasil Belajar (Rapor)' : 'Laporan Hasil Belajar Tengah Semester', { atas: 4.5 });
 
     // identitas dua kolom
@@ -433,12 +477,22 @@ const PDFRapor = (() => {
     m.y = Math.max(yKiri, m.y) + 7.5;
 
     m.judulBagian('A. Capaian Hasil Belajar (Intrakurikuler)');
+    let no = 0;
+    const baris = [];
+    Cetak.kelompokkanMapel(r.mapel, tl.judul_kelompok_mapel).forEach(gp => {
+      if (gp.judul) baris.push({ penuh: gp.judul });
+      gp.items.forEach(x => baris.push([++no, x.nama, { t: x.na === null || x.na === undefined ? '-' : x.na, f: 'b' }, x.deskripsi || '-']));
+    });
     m.tabel([{ lebar: 24, rata: 'center' }, { lebar: 0.3 }, { lebar: 40, rata: 'center' }, { rata: 'justify' }],
-      r.mapel.length ? r.mapel.map((x, i) => [i + 1, x.nama, { t: x.na === null || x.na === undefined ? '-' : x.na, f: 'b' }, x.deskripsi || '-']) : [['', '-', '-', '-']],
+      r.mapel.length ? baris : [['', '-', '-', '-']],
       { kepala: ['No', 'Mata Pelajaran', 'Nilai Akhir', 'Capaian Kompetensi'] });
     if (sas && opsi.kokurikuler !== false) {
       m.judulBagian('B. Kokurikuler');
-      m.tabel([{ rata: 'justify' }], r.kokurikuler.length ? r.kokurikuler.map(k => [k.narasi]) : [['-']]);
+      // v1.15.0: No | Kegiatan (tema & dimensi) | Deskripsi capaian
+      m.tabel([{ lebar: 24, rata: 'center' }, { lebar: 0.34 }, { rata: 'justify' }],
+        r.kokurikuler.length ? r.kokurikuler.map((k, i) => [i + 1, { runs: [{ t: k.judul || '-', f: 'b' }].concat(k.tema ? [{ t: '\nTema: ' + k.tema, f: 'r' }] : [])
+          .concat((k.dimensi || []).length ? [{ t: '\nDimensi: ' + k.dimensi.join(', '), f: 'r' }] : []) }, k.narasi || '-']) : [[1, '-', '-']],
+        { kepala: ['No', 'Kegiatan Kokurikuler', 'Deskripsi Capaian'] });
     }
     m.judulBagian((sas ? 'C' : 'B') + '. Ekstrakurikuler');
     m.tabel([{ lebar: 24, rata: 'center' }, { lebar: 0.34 }, { lebar: 67.5, rata: 'center' }, {}],
@@ -466,9 +520,16 @@ const PDFRapor = (() => {
         : (r.naik === 'ya' ? 'Naik ke Kelas ' + ROMAWI[t + 1] + ' (' + ANGKA[t + 1] + ')' : 'Tinggal di Kelas ' + ROMAWI[t] + ' (' + ANGKA[t] + ')');
       m.paragraf([{ t: 'Berdasarkan pencapaian seluruh kompetensi, peserta didik ' + (t >= 6 ? 'dinyatakan: ' : 'ditetapkan: ') }, { t: hasil, f: 'b' }], { size: 11 });
     }
-    m.ttd([{ atas: ['Mengetahui,', 'Orang Tua/Wali'], kosong: true },
-      { atas: ['', 'Kepala Sekolah'], nama: d.kepsek.nama, nip: d.kepsek.nip, cap: setuju && !!opsi.tandaDigital },
-      { atas: [(per.tempat_rapor || d.sekolah.kota || '') + ', ' + (d.tanggal ? tglID_(d.tanggal) : '......................'), 'Wali Kelas'], nama: d.wali.nama, nip: d.wali.nip }]);
+    const gk = await gambarKepsek(m, d, opsi);
+    const wali = Object.assign({ atas: [(per.tempat_rapor || d.sekolah.kota || '') + ', ' + (d.tanggal ? tglID_(d.tanggal) : '......................'), 'Wali Kelas'] },
+      tl.tampil_nama_wali === 'tidak' ? { kosong: true } : { nama: d.wali.nama, nip: d.wali.nip });
+    if (tl.posisi_ttd_kepsek === 'tengah') {
+      m.ttd([{ atas: ['', 'Orang Tua/Wali'], kosong: true }, null, wali]);
+      m.ttd([null, Object.assign({ atas: ['Mengetahui,', 'Kepala Sekolah'], nama: d.kepsek.nama, nip: d.kepsek.nip }, gk), null], { jarak: 6 });
+    } else {
+      m.ttd([{ atas: ['Mengetahui,', 'Orang Tua/Wali'], kosong: true },
+        Object.assign({ atas: ['', 'Kepala Sekolah'], nama: d.kepsek.nama, nip: d.kepsek.nip }, gk), wali]);
+    }
 
     if (opsi.qr && r.kode) {
       const url = urlVerif(r.kode), uk = 54, size = 8.5;
@@ -491,7 +552,7 @@ const PDFRapor = (() => {
   /** Buat PDF rapor satu siswa (teks). d = data rapor kelas (raporData / portal), r = rapor siswa. */
   async function buatTeks(d, r, opsi = {}) {
     await Lazy('js/vendor/pdf-lib.min.js');
-    const m = await mesin({ kertas: opsi.kertas === 'F4' ? 'F4' : 'A4' });
+    const m = await mesin({ kertas: opsi.kertas === 'F4' ? 'F4' : 'A4', margin: Cetak.tataLetak(d) });
     if (opsi.identitas) await tulisIdentitas(m, d, r, opsi);
     await tulisRapor(m, d, r, opsi);
     return m.simpan({ judul: 'Rapor ' + r.siswa.nama + ' — ' + (d.sekolah.nama_sekolah || ''), penulis: d.sekolah.nama_sekolah,

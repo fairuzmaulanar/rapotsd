@@ -84,8 +84,9 @@ route('/persetujuan', {
               <span class="userbtn" style="padding:0;min-height:0"><span class="av" style="width:28px;height:28px;font-size:0.75rem">${initials(x.siswa.nama)}</span></span>
               <div class="grow trunc small"><b>${x.siswa.nama}</b></div><b class="pri-t">${x.rata === null ? '–' : x.rata}</b>
               <button class="btn icon sm ghost" data-lihat="${x.anggota_id}" title="Lihat lembar rapor">${ic('picture_as_pdf', 'sm')}</button></div>`)}</div></div>`);
-        dt.onclick = e => {
+        dt.onclick = async e => {
           const b = e.target.closest('[data-lihat]'); if (!b) return;
+          await Cetak.siapkanGambar(rd);   // v1.16.0: logo, TTD & stempel
           const x = rd.rapor.find(y => y.anggota_id === b.dataset.lihat);
           const opsi = Object.assign({}, OpsiCetak, { kertas: OpsiCetak.kertas || S.pengaturan.kertas || 'A4' });
           modal({ judul: 'Pratinjau rapor — ' + x.siswa.nama, lebar: 'xwide', isi: html`<div class="paper-stage">${Cetak.lembar(rd, x, opsi)}</div>`, onBuka: bg => Cetak.gambarQR(bg) });
