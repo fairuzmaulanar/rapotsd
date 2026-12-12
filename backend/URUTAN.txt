@@ -1,0 +1,16 @@
+Setup.gs
+Inti.gs
+Db.gs
+Hitung.gs
+Master.gs
+Nilai.gs
+Rapor.gs
+Kokurikuler.gs
+TampilanRapor.gs
+Migrasi.gs
+Notif.gs
+Arsip.gs
+Pesan.gs
+Superadmin.gs
+Dummy.gs
+Kode.gs
