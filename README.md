@@ -21,6 +21,13 @@ Satu-satunya pengaturan ada di `js/config.js`:
 ```js
 window.CONFIG = { GAS_URL: 'https://script.google.com/macros/s/ID_DEPLOYMENT/exec' };
 ```
+**Foto sekolah (pilihan, v1.16.1).** Halaman depan, halaman Masuk, dan Portal Orang Tua menampilkan lembar rapor contoh. Untuk menggantinya dengan foto sekolah:
+1. Siapkan foto (gedung, halaman, atau kegiatan sekolah), lebar sekitar 1200 px, ukuran di bawah 200 KB, format .jpg atau .webp.
+2. Unggah ke folder `img/` dengan nama `sekolah.jpg`.
+3. Di `js/config.js`, hapus `//` di depan baris `FOTO_SEKOLAH: './img/sekolah.jpg'`, lalu push.
+
+Pakai foto milik sekolah sendiri, atau foto yang lisensinya membolehkan dipakai ulang. Bila foto memperlihatkan wajah siswa, pastikan sekolah sudah mendapat izin orang tua.
+
 Jangan menaruh sandi, token, atau API key di repository ini — semua rahasia tersimpan di Script Properties backend.
 
 ## Struktur

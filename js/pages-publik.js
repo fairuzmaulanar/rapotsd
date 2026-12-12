@@ -86,6 +86,42 @@ function navPublik() {
     <a class="btn primary" href="#/masuk">${ic('login', 'sm')}Masuk</a></div></nav>`;
 }
 
+/* ---------- v1.16.1: foto sekolah & contoh lembar rapor (halaman depan, Masuk, Portal Orang Tua) ----------
+   Foto (pilihan): unggah foto ke folder img/ (lebar ±1200 px, di bawah 200 KB), lalu isi
+   FOTO_SEKOLAH di js/config.js, mis. FOTO_SEKOLAH: './img/sekolah.jpg' (boleh juga alamat https).
+   Tanpa FOTO_SEKOLAH tidak ada unduhan foto: yang tampil lembar rapor contoh (HTML/CSS). */
+function fotoSekolahUrl() {
+  const u = String((window.CONFIG && window.CONFIG.FOTO_SEKOLAH) || '').trim();
+  return /^(\.\/|\/(?!\/)|https:\/\/)/.test(u) ? u : '';
+}
+const RAPOR_CONTOH = [['Pendidikan Agama & Budi Pekerti', 88, 'Baik dalam mengamalkan doa harian'], ['Pendidikan Pancasila', 90, 'Sangat baik dalam bermusyawarah'],
+  ['Bahasa Indonesia', 86, 'Baik dalam membaca pemahaman'], ['Matematika', 84, 'Baik dalam operasi pecahan'], ['IPAS', 89, 'Baik dalam mengamati siklus air'],
+  ['Seni Rupa', 92, 'Sangat baik dalam menggambar ilustrasi'], ['PJOK', 87, 'Baik dalam gerak dasar lokomotor']];
+function raporMini() {
+  return html`<div class="rapor-mini" role="img" aria-label="Contoh lembar rapor siswa"><div class="rm-kertas">
+    <div class="rm-kop"><span class="rm-logo">${ic('auto_stories')}</span><div><small>Laporan Hasil Belajar Peserta Didik</small><b data-sk-nama>Rapor Digital Sekolah</b><small>Kurikulum Merdeka</small></div></div>
+    <div class="rm-id"><span>Nama</span><span>: Ananda (contoh)</span><span>Kelas</span><span>: 4A · Fase B</span><span>Semester</span><span>: 1 (Ganjil)</span></div>
+    <table class="rm-tbl"><thead><tr><th>No</th><th>Mata Pelajaran</th><th>Nilai</th><th class="rm-cp">Capaian Kompetensi</th></tr></thead>
+      <tbody>${RAPOR_CONTOH.map((m, n) => html`<tr><td>${n + 1}</td><td>${m[0]}</td><td>${m[1]}</td><td class="rm-cp">${m[2]}</td></tr>`)}</tbody></table>
+    <div class="rm-ttd"><div><small>Orang Tua/Wali</small><i></i></div><div><small>Wali Kelas</small><i></i></div><div class="rm-qr" aria-hidden="true"></div></div>
+    <span class="rm-cap">Contoh</span></div></div>`;
+}
+/** Wadah gambar: foto sekolah bila ada, lembar rapor contoh bila tidak. jenis: 'depan' | 'auth' | 'pita'. */
+function sampulSekolah(jenis) {
+  const u = fotoSekolahUrl();
+  return html`<div class="sampul sampul-${jenis}">${u ? html`<img data-foto src="${u}" alt="Foto sekolah" decoding="async" referrerpolicy="no-referrer">` : ''}${raporMini()}</div>`;
+}
+/** Foto berhasil dimuat → tampilkan; gagal (berkas belum ada) → buang tag img, lembar rapor contoh yang tampil. */
+function pasangFoto(root) {
+  $$('img[data-foto]', root).forEach(img => {
+    const wadah = img.closest('.sampul');
+    const buang = () => img.parentNode && img.parentNode.removeChild(img);
+    const cek = () => { if (img.naturalWidth > 1) wadah.classList.add('ada-foto'); else buang(); };
+    if (img.complete) cek();
+    else { img.addEventListener('load', cek, { once: true }); img.addEventListener('error', buang, { once: true }); }
+  });
+}
+
 /* ---------- P2.3: cek keaslian rapor dengan mengetik kode (tanpa scan QR) ---------- */
 function formCekKode(nilai = '') {
   return html`<form class="row gap-8 cek-kode" data-cek novalidate>
@@ -113,11 +149,13 @@ route('/', {
     const i = Sekolah.dulu();
     mount(view, html`<div class="pub">${navPublik()}
       <section class="portal-sk"><div class="kontainer">
+        <div class="portal-atas"><div>
         <div class="id"><span data-sk-logo>${logoSekolah(i, true)}</span>
           <div><span class="pill" data-sk-ta ${i && i.ta ? '' : raw('hidden')}>${(i && i.ta) || ''}</span>
             <h1 class="mt-8" data-sk-nama>${(i && i.nama) || 'Rapor Digital Sekolah'}</h1>
             <p class="muted mt-4" data-sk-alamat ${i && (i.alamat || i.kota) ? '' : raw('hidden')}>${i ? [i.alamat, i.kota].filter(Boolean).join(', ') : ''}</p></div></div>
-        <p class="lead">Layanan rapor digital Kurikulum Merdeka. Guru mengisi nilai dari laptop atau HP, kepala sekolah menyetujui, dan orang tua melihat rapor ananda secara langsung.</p>
+        <p class="lead">Layanan rapor digital Kurikulum Merdeka. Guru mengisi nilai dari laptop atau HP, kepala sekolah menyetujui, dan orang tua melihat rapor ananda secara langsung.</p></div>
+        ${sampulSekolah('depan')}</div>
         <div class="pintu">
           <div class="card"><div class="fi">${ic('co_present')}</div><h2>Guru & Staf</h2>
             <p class="muted">Isi nilai, susun rapor, ajukan, dan setujui rapor.</p>
@@ -138,6 +176,7 @@ route('/', {
       <footer class="footer"><div class="kontainer row between wrap gap-8"><span><span data-sk-nama>${(i && i.nama) || 'Rapor Digital Sekolah'}</span> · Rapor digital Kurikulum Merdeka</span><span>Data tersimpan di Google Sheets milik sekolah · <a href="#/privasi">Privasi</a></span></div></footer>
     </div>`);
     ikatCekKode(view);
+    pasangFoto(view);
     Sekolah.pasang(view);
   }
 });
@@ -148,9 +187,11 @@ route('/masuk', {
     if (S.token && !S.isOrtu) return go('/beranda');
     mount(view, html`<div class="auth-wrap">
       <div class="auth-art"><a class="brand" href="#/" data-sk-brand></a>
+        ${sampulSekolah('auth')}
         <div><h2>Rapor sekelas tanpa lembur.</h2><p class="mt-8">Nilai tersimpan otomatis, deskripsi tersusun sendiri, dan semua guru bekerja di data yang sama.</p></div>
         <div class="small" style="opacity:.75" data-sk-ta></div></div>
       <div class="auth-form"><form class="box col gap-16" data-f novalidate>
+        ${sampulSekolah('pita')}
         <a class="sk-kepala" href="#/"><span data-sk-logo></span><span><b data-sk-nama></b><small data-sk-ta></small></span></a>
         <div><h1>Masuk</h1><p class="muted mt-8">Untuk operator, guru, wali kelas, dan kepala sekolah.</p></div>
         <div data-sk-demo="staf" hidden></div>
@@ -168,6 +209,7 @@ route('/masuk', {
           <span>Orang tua/wali? <a href="#/ortu">Masuk ke Portal Orang Tua</a></span>
           <span>Pengelola sistem? <a href="#/masuk-superadmin">Masuk Superadmin</a></span></div>
       </form></div></div>`);
+    pasangFoto(view);
     Sekolah.pasang(view);
     const f = $('[data-f]', view);
     ikatLihatSandi($('[data-lihat]', view), $('#pw', view));
@@ -207,9 +249,11 @@ route('/ortu', {
   async render(view) {
     if (S.token && S.isOrtu) return go('/portal');
     mount(view, html`<div class="auth-wrap">
-      <div class="auth-art" style="background:linear-gradient(140deg,#065f46,#047857 55%,#0ea5e9)"><a class="brand" href="#/" data-sk-brand></a>
+      <div class="auth-art ortu"><a class="brand" href="#/" data-sk-brand></a>
+        ${sampulSekolah('auth')}
         <div><h2>Lihat rapor ananda kapan saja.</h2><p class="mt-8">Masuk dengan NISN dan PIN dari sekolah. Rapor tampil setelah disetujui kepala sekolah.</p></div><div class="small" style="opacity:.75" data-sk-ta></div></div>
       <div class="auth-form"><form class="box col gap-16" data-f novalidate>
+        ${sampulSekolah('pita')}
         <a class="sk-kepala" href="#/"><span data-sk-logo></span><span><b data-sk-nama></b><small data-sk-ta></small></span></a>
         <div><h1>Portal Orang Tua</h1><p class="muted mt-8">PIN (6–8 angka) diberikan oleh wali kelas/operator.</p></div>
         <div data-sk-demo="ortu" hidden></div>
@@ -223,6 +267,7 @@ route('/ortu', {
         <div class="col gap-8 small muted"><span>Belum punya PIN atau lupa PIN? Minta ke wali kelas atau operator sekolah.</span>
           <span data-sk-wa="Halo operator {sekolah}, saya orang tua siswa dan lupa PIN Portal Orang Tua. Nama ananda: , kelas: " data-label="Minta PIN via WhatsApp" data-tanpa=""></span>
           <span><a href="#/masuk">Masuk sebagai guru/staf</a> · <a href="#/privasi">Cara sekolah menjaga data ananda</a></span></div></form></div></div>`);
+    pasangFoto(view);
     Sekolah.pasang(view);
     const f = $('[data-f]', view), ns = $('#ns', view), pn = $('#pn', view);
     ikatLihatSandi($('[data-lihat]', view), pn);
