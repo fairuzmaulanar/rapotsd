@@ -12,7 +12,7 @@ const INTI = [
   './', './index.html', './manifest.json', './css/app.css',
   './js/config.js', './js/app.min.js',
   './js/xlsx-lite.js', './js/vendor/qrcode.js', './js/vendor/jszip.min.js',
-  './icons/icon-192.png', './icons/icon-512.png'
+  './icons/icon-192.png', './icons/icon-512.png', './img/latar-sekolah.svg'
 ];
 
 self.addEventListener('install', e => {

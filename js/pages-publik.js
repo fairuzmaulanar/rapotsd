@@ -31,10 +31,12 @@ function terapkanSekolah(root, i) {
   $$('[data-sk-logo]', root).forEach(el => mount(el, logoSekolah(i, true)));
   $$('[data-sk-nama]', root).forEach(el => { el.textContent = nama; });
   $$('[data-sk-alamat]', root).forEach(el => { const t = i ? [i.alamat, i.kota].filter(Boolean).join(', ') : ''; el.textContent = t; el.hidden = !t; });
+  $$('[data-sk-logo-kecil]', root).forEach(el => mount(el, logoSekolah(i)));
   $$('[data-sk-ta]', root).forEach(el => { el.textContent = (i && i.ta) || ''; el.hidden = !(i && i.ta); });
   $$('[data-sk-demo]', root).forEach(el => {
-    mount(el, kotakDemo(i && i.demo, el.dataset.skDemo));
-    el.hidden = !el.firstElementChild;
+    const panel = el.classList.contains('gl-demo');
+    mount(el, (panel ? panelDemo : kotakDemo)(i && i.demo, el.dataset.skDemo));
+    if (panel) aturPanelDemo(el); else el.hidden = !el.firstElementChild;
     el.onclick = e => { const b = e.target.closest('[data-demo]'); if (b && !b.disabled) masukDemo(b.dataset.demo, b); };
   });
   // P2.6: lupa sandi/PIN → WhatsApp operator (bila nomor WA operator diisi di pengaturan)
@@ -47,9 +49,12 @@ function terapkanSekolah(root, i) {
 }
 
 /* ---------- Mode demo: masuk satu klik ke akun contoh (aktif bila operator menyalakannya) ---------- */
-function kotakDemo(list, jenis) {
+function pilihDemo(list, jenis) {
   // v1.14.0: tur superadmin hanya di halaman Masuk Superadmin & halaman depan
-  const pilih = (list || []).filter(p => jenis === 'semua' || (jenis === 'ortu' ? p.k === 'ortu' : jenis === 'superadmin' ? p.k === 'superadmin' : p.k !== 'ortu' && p.k !== 'superadmin'));
+  return (list || []).filter(p => jenis === 'semua' || (jenis === 'ortu' ? p.k === 'ortu' : jenis === 'superadmin' ? p.k === 'superadmin' : p.k !== 'ortu' && p.k !== 'superadmin'));
+}
+function kotakDemo(list, jenis) {
+  const pilih = pilihDemo(list, jenis);
   if (!pilih.length) return '';
   const judul = jenis === 'ortu' ? 'Coba portal tanpa PIN' : jenis === 'superadmin' ? 'Lihat-lihat halaman superadmin' : 'Coba aplikasi tanpa sandi';
   return html`<section class="demo-box" aria-label="${judul}">
@@ -58,6 +63,31 @@ function kotakDemo(list, jenis) {
     <div class="demo-grid">${pilih.map(p => html`<button type="button" class="demo-btn${p.k === 'ortu' ? ' ortu' : ''}" data-demo="${p.k}">
       <span class="ic" aria-hidden="true">${p.ikon || 'person'}</span><span class="t"><b>${p.label}</b><small>${p.nama}</small><small class="ket">${p.ket}</small></span></button>`)}</div>
     ${jenis === 'semua' ? '' : html`<div class="demo-atau"><span>atau masuk dengan ${jenis === 'ortu' ? 'NISN & PIN' : jenis === 'superadmin' ? 'akun superadmin' : 'akun'}</span></div>`}</section>`;
+}
+/* v1.16.1: panel demo mengambang di halaman depan & masuk (kanan di komputer, lembar bawah di HP) */
+function panelDemo(list, jenis) {
+  const pilih = pilihDemo(list, jenis);
+  if (!pilih.length) return '';
+  return html`<div class="gl-demo-h"><div><b>Mode Demo</b><p>Data contoh fiktif di server sekolah ini. Pilih peran untuk langsung masuk, tanpa sandi.</p></div>
+      <button type="button" class="gl-x" data-demo-tutup aria-label="Tutup panel demo">${ic('close', 'sm')}</button></div>
+    <div class="gl-demo-isi">${pilih.map(p => html`<button type="button" class="gl-demo-btn" data-demo="${p.k}">
+      <span class="gl-demo-ic" aria-hidden="true">${ic(p.ikon || 'person')}</span>
+      <span class="t"><b>${p.label}</b><small>${p.nama}</small><small class="ket">${p.ket}</small></span>
+      <span class="gl-isi" aria-hidden="true">${ic('login', 'sm')}Masuk</span></button>`)}
+      <p class="xs">Pesan WhatsApp & email tidak benar-benar dikirim di mode demo.</p></div>`;
+}
+function aturPanelDemo(el) {
+  const gl = el.closest('.gl'), tombol = gl && $('[data-demo-buka]', gl);
+  if (!tombol) return;
+  const ada = !!el.firstElementChild;
+  if (!('tutup' in el.dataset)) el.dataset.tutup = 'awalTutup' in el.dataset || !matchMedia('(min-width: 75em)').matches ? '1' : '';
+  const tutup = el.dataset.tutup === '1';
+  el.hidden = !ada || tutup;
+  tombol.hidden = !ada || !tutup;
+  tombol.setAttribute('aria-expanded', String(ada && !tutup));
+  tombol.onclick = () => { el.dataset.tutup = ''; aturPanelDemo(el); const b = $('[data-demo]', el); if (b) b.focus(); };
+  const x = $('[data-demo-tutup]', el);
+  if (x) x.onclick = () => { el.dataset.tutup = '1'; aturPanelDemo(el); tombol.focus(); };
 }
 async function masukDemo(k, btn) {
   btn.classList.add('busy');
@@ -86,40 +116,27 @@ function navPublik() {
     <a class="btn primary" href="#/masuk">${ic('login', 'sm')}Masuk</a></div></nav>`;
 }
 
-/* ---------- v1.16.1: foto sekolah & contoh lembar rapor (halaman depan, Masuk, Portal Orang Tua) ----------
-   Foto (pilihan): unggah foto ke folder img/ (lebar ±1200 px, di bawah 200 KB), lalu isi
-   FOTO_SEKOLAH di js/config.js, mis. FOTO_SEKOLAH: './img/sekolah.jpg' (boleh juga alamat https).
-   Tanpa FOTO_SEKOLAH tidak ada unduhan foto: yang tampil lembar rapor contoh (HTML/CSS). */
-function fotoSekolahUrl() {
-  const u = String((window.CONFIG && window.CONFIG.FOTO_SEKOLAH) || '').trim();
-  return /^(\.\/|\/(?!\/)|https:\/\/)/.test(u) ? u : '';
+/* ---------- v1.16.1: kulit halaman publik — foto/ilustrasi gedung sekolah + panel kaca ----------
+   Latar bawaan: img/latar-sekolah.svg. Untuk memakai foto sekolah sendiri, unggah fotonya ke repo
+   (mis. img/foto-sekolah.jpg) lalu tambahkan LATAR: './img/foto-sekolah.jpg' di js/config.js. */
+function latarSekolah(el) {
+  const src = window.CONFIG && typeof CONFIG.LATAR === 'string' ? CONFIG.LATAR.trim() : '';
+  if (src && /^(\.{0,2}\/|https:\/\/)[^"'()\s\\]+$/.test(src)) el.style.setProperty('--latar', 'url("' + src + '")');
 }
-const RAPOR_CONTOH = [['Pendidikan Agama & Budi Pekerti', 88, 'Baik dalam mengamalkan doa harian'], ['Pendidikan Pancasila', 90, 'Sangat baik dalam bermusyawarah'],
-  ['Bahasa Indonesia', 86, 'Baik dalam membaca pemahaman'], ['Matematika', 84, 'Baik dalam operasi pecahan'], ['IPAS', 89, 'Baik dalam mengamati siklus air'],
-  ['Seni Rupa', 92, 'Sangat baik dalam menggambar ilustrasi'], ['PJOK', 87, 'Baik dalam gerak dasar lokomotor']];
-function raporMini() {
-  return html`<div class="rapor-mini" role="img" aria-label="Contoh lembar rapor siswa"><div class="rm-kertas">
-    <div class="rm-kop"><span class="rm-logo">${ic('auto_stories')}</span><div><small>Laporan Hasil Belajar Peserta Didik</small><b data-sk-nama>Rapor Digital Sekolah</b><small>Kurikulum Merdeka</small></div></div>
-    <div class="rm-id"><span>Nama</span><span>: Ananda (contoh)</span><span>Kelas</span><span>: 4A · Fase B</span><span>Semester</span><span>: 1 (Ganjil)</span></div>
-    <table class="rm-tbl"><thead><tr><th>No</th><th>Mata Pelajaran</th><th>Nilai</th><th class="rm-cp">Capaian Kompetensi</th></tr></thead>
-      <tbody>${RAPOR_CONTOH.map((m, n) => html`<tr><td>${n + 1}</td><td>${m[0]}</td><td>${m[1]}</td><td class="rm-cp">${m[2]}</td></tr>`)}</tbody></table>
-    <div class="rm-ttd"><div><small>Orang Tua/Wali</small><i></i></div><div><small>Wali Kelas</small><i></i></div><div class="rm-qr" aria-hidden="true"></div></div>
-    <span class="rm-cap">Contoh</span></div></div>`;
+function kulitKaca(kelas, isi, demo) {
+  return html`<div class="gl ${kelas}"><div class="gl-latar" aria-hidden="true"></div>${isi}
+    ${demo ? html`<aside class="gl-demo" data-sk-demo="${demo.jenis}" ${demo.tutup ? raw('data-awal-tutup') : ''} aria-label="Mode demo" hidden></aside>
+    <button type="button" class="gl-demo-buka" data-demo-buka hidden aria-expanded="false">${ic('science', 'sm')}Mode Demo</button>` : ''}</div>`;
 }
-/** Wadah gambar: foto sekolah bila ada, lembar rapor contoh bila tidak. jenis: 'depan' | 'auth' | 'pita'. */
-function sampulSekolah(jenis) {
-  const u = fotoSekolahUrl();
-  return html`<div class="sampul sampul-${jenis}">${u ? html`<img data-foto src="${u}" alt="Foto sekolah" decoding="async" referrerpolicy="no-referrer">` : ''}${raporMini()}</div>`;
+function tabMasuk(aktif) {
+  return html`<nav class="gl-tab" aria-label="Pilih jenis akun">
+    <a href="#/masuk" ${aktif === 'staf' ? raw('aria-current="page"') : ''}>${ic('co_present', 'sm')}Guru & Staf</a>
+    <a href="#/ortu" ${aktif === 'ortu' ? raw('aria-current="page"') : ''}>${ic('family_restroom', 'sm')}Orang Tua</a></nav>`;
 }
-/** Foto berhasil dimuat → tampilkan; gagal (berkas belum ada) → buang tag img, lembar rapor contoh yang tampil. */
-function pasangFoto(root) {
-  $$('img[data-foto]', root).forEach(img => {
-    const wadah = img.closest('.sampul');
-    const buang = () => img.parentNode && img.parentNode.removeChild(img);
-    const cek = () => { if (img.naturalWidth > 1) wadah.classList.add('ada-foto'); else buang(); };
-    if (img.complete) cek();
-    else { img.addEventListener('load', cek, { once: true }); img.addEventListener('error', buang, { once: true }); }
-  });
+function kepalaKartu() {
+  const i = Sekolah.dulu();
+  return html`<a class="gl-kepala" href="#/" aria-label="Kembali ke halaman depan sekolah"><span class="gl-logo" data-sk-logo-kecil>${logoSekolah(i)}</span>
+    <span class="t"><b data-sk-nama>${(i && i.nama) || 'Rapor Digital Sekolah'}</b><small>Rapor Digital</small></span></a>`;
 }
 
 /* ---------- P2.3: cek keaslian rapor dengan mengetik kode (tanpa scan QR) ---------- */
@@ -140,43 +157,48 @@ function ikatCekKode(root) {
   });
 }
 
-/* ---------- P2.2: halaman depan = portal sekolah ---------- */
+/* ---------- P2.2 + v1.16.1: halaman depan = portal sekolah ---------- */
 route('/', {
   judul: 'Rapor Digital Sekolah',
   async render(view, p) {
     if (S.token && !S.isOrtu) return go('/beranda');
     if (S.token && S.isOrtu) return go('/portal');
     const i = Sekolah.dulu();
-    mount(view, html`<div class="pub">${navPublik()}
-      <section class="portal-sk"><div class="kontainer">
-        <div class="portal-atas"><div>
-        <div class="id"><span data-sk-logo>${logoSekolah(i, true)}</span>
-          <div><span class="pill" data-sk-ta ${i && i.ta ? '' : raw('hidden')}>${(i && i.ta) || ''}</span>
-            <h1 class="mt-8" data-sk-nama>${(i && i.nama) || 'Rapor Digital Sekolah'}</h1>
-            <p class="muted mt-4" data-sk-alamat ${i && (i.alamat || i.kota) ? '' : raw('hidden')}>${i ? [i.alamat, i.kota].filter(Boolean).join(', ') : ''}</p></div></div>
-        <p class="lead">Layanan rapor digital Kurikulum Merdeka. Guru mengisi nilai dari laptop atau HP, kepala sekolah menyetujui, dan orang tua melihat rapor ananda secara langsung.</p></div>
-        ${sampulSekolah('depan')}</div>
+    mount(view, kulitKaca('gl-depan', html`
+      <nav class="gl-nav"><div class="in">
+        <a class="gl-kepala" href="#/"><span class="gl-logo" data-sk-logo-kecil>${logoSekolah(i)}</span>
+          <span class="t"><b data-sk-nama>${(i && i.nama) || 'Rapor Digital Sekolah'}</b><small>Rapor Digital</small></span></a>
+        <span class="grow"></span>
+        <a class="gl-btn kaca" href="#/ortu" aria-label="Portal Orang Tua">${ic('family_restroom', 'sm')}<span class="gl-lbl">Orang Tua</span></a>
+        <a class="gl-btn kuning" href="#/masuk">${ic('login', 'sm')}Masuk</a></div></nav>
+      <main class="portal-sk gl-hero"><div class="kontainer">
+        <div class="gl-judul">
+          <span class="gl-pill" data-sk-ta ${i && i.ta ? '' : raw('hidden')}>${(i && i.ta) || ''}</span>
+          <div class="gl-id"><span class="gl-logo besar" data-sk-logo>${logoSekolah(i, true)}</span>
+            <div><h1 data-sk-nama>${(i && i.nama) || 'Rapor Digital Sekolah'}</h1>
+              <p class="gl-alamat" data-sk-alamat ${i && (i.alamat || i.kota) ? '' : raw('hidden')}>${i ? [i.alamat, i.kota].filter(Boolean).join(', ') : ''}</p></div></div>
+          <p class="lead">Layanan rapor digital Kurikulum Merdeka. Guru mengisi nilai dari laptop atau HP, kepala sekolah menyetujui, dan orang tua melihat rapor ananda secara langsung.</p>
+        </div>
         <div class="pintu">
-          <div class="card"><div class="fi">${ic('co_present')}</div><h2>Guru & Staf</h2>
-            <p class="muted">Isi nilai, susun rapor, ajukan, dan setujui rapor.</p>
-            <a class="btn primary lg" href="#/masuk">${ic('login', 'sm')}Masuk Guru / Staf</a></div>
-          <div class="card"><div class="fi ok">${ic('family_restroom')}</div><h2>Orang Tua / Wali</h2>
-            <p class="muted">Lihat rapor ananda dengan NISN dan PIN dari sekolah.</p>
-            <a class="btn ok lg" href="#/ortu">${ic('visibility', 'sm')}Buka Portal Orang Tua</a></div>
-          <div class="card"><div class="fi warn">${ic('qr_code_scanner')}</div><h2>Cek Keaslian Rapor</h2>
-            <p class="muted">Scan QR pada rapor, atau ketik kode yang tercetak di bawahnya.</p>
+          <div class="gl-kartu"><div class="fi">${ic('co_present')}</div><h2>Guru & Staf</h2>
+            <p>Isi nilai, susun rapor, ajukan, dan setujui rapor.</p>
+            <a class="gl-btn hijau lg" href="#/masuk">${ic('login', 'sm')}Masuk Guru / Staf</a></div>
+          <div class="gl-kartu"><div class="fi ortu">${ic('family_restroom')}</div><h2>Orang Tua / Wali</h2>
+            <p>Lihat rapor ananda dengan NISN dan PIN dari sekolah.</p>
+            <a class="gl-btn kuning lg" href="#/ortu">${ic('visibility', 'sm')}Buka Portal Orang Tua</a></div>
+          <div class="gl-kartu"><div class="fi cek">${ic('qr_code_scanner')}</div><h2>Cek Keaslian Rapor</h2>
+            <p>Scan QR pada rapor, atau ketik kode yang tercetak di bawahnya.</p>
             ${formCekKode()}</div>
         </div>
-        <div class="mt-16" data-sk-demo="semua" hidden></div>
-        <div class="row wrap gap-12 mt-16 small">
+        <div class="gl-tautan">
           <a href="#/panduan">${ic('menu_book', 'sm')} Panduan & fitur aplikasi</a>
           <a href="#/privasi">${ic('shield_person', 'sm')} Privasi & data pribadi</a>
           <span data-sk-wa="Halo operator {sekolah}, saya ingin bertanya tentang rapor digital." data-label="Hubungi operator via WhatsApp" data-tanpa=""></span></div>
-      </div></section>
-      <footer class="footer"><div class="kontainer row between wrap gap-8"><span><span data-sk-nama>${(i && i.nama) || 'Rapor Digital Sekolah'}</span> · Rapor digital Kurikulum Merdeka</span><span>Data tersimpan di Google Sheets milik sekolah · <a href="#/privasi">Privasi</a></span></div></footer>
-    </div>`);
+      </div></main>
+      <footer class="gl-kaki"><div class="kontainer"><span><span data-sk-nama>${(i && i.nama) || 'Rapor Digital Sekolah'}</span> · Rapor digital Kurikulum Merdeka</span><span>Data tersimpan di Google Sheets milik sekolah · <a href="#/privasi">Privasi</a></span></div></footer>`,
+      { jenis: 'semua', tutup: true }));
+    latarSekolah($('.gl', view));
     ikatCekKode(view);
-    pasangFoto(view);
     Sekolah.pasang(view);
   }
 });
@@ -185,31 +207,25 @@ route('/masuk', {
   judul: 'Masuk',
   async render(view) {
     if (S.token && !S.isOrtu) return go('/beranda');
-    mount(view, html`<div class="auth-wrap">
-      <div class="auth-art"><a class="brand" href="#/" data-sk-brand></a>
-        ${sampulSekolah('auth')}
-        <div><h2>Rapor sekelas tanpa lembur.</h2><p class="mt-8">Nilai tersimpan otomatis, deskripsi tersusun sendiri, dan semua guru bekerja di data yang sama.</p></div>
-        <div class="small" style="opacity:.75" data-sk-ta></div></div>
-      <div class="auth-form"><form class="box col gap-16" data-f novalidate>
-        ${sampulSekolah('pita')}
-        <a class="sk-kepala" href="#/"><span data-sk-logo></span><span><b data-sk-nama></b><small data-sk-ta></small></span></a>
-        <div><h1>Masuk</h1><p class="muted mt-8">Untuk operator, guru, wali kelas, dan kepala sekolah.</p></div>
-        <div data-sk-demo="staf" hidden></div>
-        <div class="field"><label for="em">Email</label><input class="input" id="em" name="email" type="email" autocomplete="username" required maxlength="254"
-          spellcheck="false" autocapitalize="none" enterkeyhint="next" aria-invalid="false" placeholder="nama@sekolah.sch.id"></div>
-        <div class="field"><label for="pw">Kata sandi</label><div class="row"><input class="input" id="pw" name="password" type="password" autocomplete="current-password" required maxlength="200"
-          spellcheck="false" autocapitalize="none" enterkeyhint="go" aria-invalid="false">
-          <button class="btn icon ghost" type="button" data-lihat aria-label="Tampilkan kata sandi" aria-controls="pw">${ic('visibility', 'sm')}</button></div></div>
-        <div class="col gap-4"><label class="check small"><input type="checkbox" data-bersama ${LS.get('rk:perangkat-bersama') ? raw('checked') : ''}>Ini komputer bersama (lab, ruang guru)</label>
-          <span class="xs muted">Anda keluar otomatis setelah 30 menit tidak digunakan atau saat browser ditutup.</span></div>
-        <div class="errmsg err-t small" data-err id="err-masuk"></div>
-        <button class="btn primary lg" type="submit">${ic('login', 'sm')}Masuk</button>
-        <div class="col gap-8 small muted"><span>Lupa kata sandi? Operator sekolah dapat meresetnya.</span>
+    mount(view, kulitKaca('gl-auth', html`<main class="gl-tengah">
+      <form class="gl-form" data-f novalidate>
+        ${kepalaKartu()}
+        <div><h1>Masuk</h1><p class="gl-sub">Selamat datang. Masuk untuk operator, guru, wali kelas, dan kepala sekolah.</p></div>
+        ${tabMasuk('staf')}
+        <div class="gl-field"><label for="em">Email</label><div class="gl-input"><input id="em" name="email" type="email" autocomplete="username" required maxlength="254"
+          spellcheck="false" autocapitalize="none" enterkeyhint="next" aria-invalid="false" placeholder="nama@sekolah.sch.id">${ic('mail', 'sm')}</div></div>
+        <div class="gl-field"><label for="pw">Kata sandi</label><div class="gl-input"><input id="pw" name="password" type="password" autocomplete="current-password" required maxlength="200"
+          spellcheck="false" autocapitalize="none" enterkeyhint="go" aria-invalid="false" placeholder="Kata sandi">
+          <button class="gl-lihat" type="button" data-lihat aria-label="Tampilkan kata sandi" aria-controls="pw">${ic('visibility', 'sm')}</button></div></div>
+        <label class="check gl-cek"><input type="checkbox" data-bersama ${LS.get('rk:perangkat-bersama') ? raw('checked') : ''}><span>Ini komputer bersama (lab, ruang guru)<small>Keluar otomatis setelah 30 menit tidak dipakai atau saat browser ditutup.</small></span></label>
+        <div class="errmsg gl-err small" data-err id="err-masuk"></div>
+        <button class="gl-btn hijau lg gl-kirim" type="submit">${ic('login', 'sm')}Masuk</button>
+        <div class="gl-bantu"><span>Lupa kata sandi? Operator sekolah dapat meresetnya.</span>
           <span data-sk-wa="Halo operator {sekolah}, saya lupa kata sandi Rapor Digital. Nama saya: " data-label="Minta reset sandi via WhatsApp" data-tanpa=""></span>
-          <span>Orang tua/wali? <a href="#/ortu">Masuk ke Portal Orang Tua</a></span>
           <span>Pengelola sistem? <a href="#/masuk-superadmin">Masuk Superadmin</a></span></div>
-      </form></div></div>`);
-    pasangFoto(view);
+        <p class="gl-catatan"><span data-sk-ta></span><span><a href="#/privasi">Privasi</a></span></p>
+      </form></main>`, { jenis: 'staf' }));
+    latarSekolah($('.gl', view));
     Sekolah.pasang(view);
     const f = $('[data-f]', view);
     ikatLihatSandi($('[data-lihat]', view), $('#pw', view));
@@ -248,26 +264,25 @@ route('/ortu', {
   judul: 'Portal Orang Tua',
   async render(view) {
     if (S.token && S.isOrtu) return go('/portal');
-    mount(view, html`<div class="auth-wrap">
-      <div class="auth-art ortu"><a class="brand" href="#/" data-sk-brand></a>
-        ${sampulSekolah('auth')}
-        <div><h2>Lihat rapor ananda kapan saja.</h2><p class="mt-8">Masuk dengan NISN dan PIN dari sekolah. Rapor tampil setelah disetujui kepala sekolah.</p></div><div class="small" style="opacity:.75" data-sk-ta></div></div>
-      <div class="auth-form"><form class="box col gap-16" data-f novalidate>
-        ${sampulSekolah('pita')}
-        <a class="sk-kepala" href="#/"><span data-sk-logo></span><span><b data-sk-nama></b><small data-sk-ta></small></span></a>
-        <div><h1>Portal Orang Tua</h1><p class="muted mt-8">PIN (6–8 angka) diberikan oleh wali kelas/operator.</p></div>
-        <div data-sk-demo="ortu" hidden></div>
-        <div class="field"><label for="ns">NISN ananda</label><input class="input" id="ns" name="nisn" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="10" autocomplete="username" required
-          spellcheck="false" enterkeyhint="next" aria-invalid="false" aria-describedby="ns-h"><small class="xs muted" id="ns-h">10 digit angka, ada di kartu pelajar/rapor.</small></div>
-        <div class="field"><label for="pn">PIN</label><div class="row"><input class="input" id="pn" name="pin" type="password" inputmode="numeric" maxlength="8" autocomplete="current-password" required
-          spellcheck="false" enterkeyhint="go" aria-invalid="false">
-          <button class="btn icon ghost" type="button" data-lihat aria-label="Tampilkan PIN" aria-controls="pn">${ic('visibility', 'sm')}</button></div></div>
-        <div class="errmsg err-t small" data-err id="err-ortu"></div>
-        <button class="btn ok lg" type="submit">${ic('login', 'sm')}Masuk</button>
-        <div class="col gap-8 small muted"><span>Belum punya PIN atau lupa PIN? Minta ke wali kelas atau operator sekolah.</span>
+    mount(view, kulitKaca('gl-auth', html`<main class="gl-tengah">
+      <form class="gl-form" data-f novalidate>
+        ${kepalaKartu()}
+        <div><h1>Portal Orang Tua</h1><p class="gl-sub">Lihat rapor ananda dengan NISN dan PIN (6–8 angka) dari wali kelas atau operator.</p></div>
+        ${tabMasuk('ortu')}
+        <div class="gl-field"><label for="ns">NISN ananda</label><div class="gl-input"><input id="ns" name="nisn" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="10" autocomplete="username" required
+          spellcheck="false" enterkeyhint="next" aria-invalid="false" aria-describedby="ns-h" placeholder="10 digit angka">${ic('badge', 'sm')}</div>
+          <small class="gl-h" id="ns-h">Ada di kartu pelajar atau rapor.</small></div>
+        <div class="gl-field"><label for="pn">PIN</label><div class="gl-input"><input id="pn" name="pin" type="password" inputmode="numeric" maxlength="8" autocomplete="current-password" required
+          spellcheck="false" enterkeyhint="go" aria-invalid="false" placeholder="PIN dari sekolah">
+          <button class="gl-lihat" type="button" data-lihat aria-label="Tampilkan PIN" aria-controls="pn">${ic('visibility', 'sm')}</button></div></div>
+        <div class="errmsg gl-err small" data-err id="err-ortu"></div>
+        <button class="gl-btn kuning lg gl-kirim" type="submit">${ic('login', 'sm')}Lihat Rapor</button>
+        <div class="gl-bantu"><span>Belum punya PIN atau lupa PIN? Minta ke wali kelas atau operator sekolah.</span>
           <span data-sk-wa="Halo operator {sekolah}, saya orang tua siswa dan lupa PIN Portal Orang Tua. Nama ananda: , kelas: " data-label="Minta PIN via WhatsApp" data-tanpa=""></span>
-          <span><a href="#/masuk">Masuk sebagai guru/staf</a> · <a href="#/privasi">Cara sekolah menjaga data ananda</a></span></div></form></div></div>`);
-    pasangFoto(view);
+          <span><a href="#/privasi">Cara sekolah menjaga data ananda</a></span></div>
+        <p class="gl-catatan"><span data-sk-ta></span><span>Rapor tampil setelah disetujui kepala sekolah</span></p>
+      </form></main>`, { jenis: 'ortu' }));
+    latarSekolah($('.gl', view));
     Sekolah.pasang(view);
     const f = $('[data-f]', view), ns = $('#ns', view), pn = $('#pn', view);
     ikatLihatSandi($('[data-lihat]', view), pn);

@@ -11,6 +11,7 @@ alur ajukan → setujui → kunci, cetak rapor A4/F4 dengan QR verifikasi, porta
 - **Komunikasi WhatsApp & CRM** (v1.14.0): menu **Pesan & Blast WA** dan **Kontak** untuk operator, kepala sekolah, dan guru (sesuai hak masing-masing). Pesan masuk antrean dan dikirim bertahap lewat Fonnte (batch 10/20/50, jeda acak), notifikasi otomatis per kejadian, cek nomor WA, tag, opt-out, catatan interaksi.
 - **Superadmin** (v1.14.0): akun di atas operator dengan halaman masuk sendiri (`#/masuk-superadmin`). Mengelola akun operator, token Fonnte (disimpan di Script Properties, tampil tersamar), saklar & templat notifikasi, siapa yang boleh blast, dan pemicu antrean.
 - **Kokurikuler lengkap** (v1.15.0): menu **Data Kokurikuler** untuk operator berisi **Daftar Tema** (7 contoh tema siap pakai, bisa ditambah/diubah, per fase A/B/C), **kegiatan lintas kelas** dalam satu fase, dan **kelompok** dengan guru **koordinator** yang menilai anggotanya lewat menu **Kokurikuler Kelompok**. Wali kelas tetap bisa membuat kegiatan per kelas (menu **Kokurikuler Kelas**) dan menulis catatan untuk siswanya. Rapor menampilkan tabel kokurikuler berisi nama kegiatan, tema, dimensi profil lulusan, dan deskripsi capaian. Data lama otomatis ditautkan saat `setupAppEnvironment()` dijalankan.
+- **Halaman depan & masuk baru** (v1.16.1): latar gedung sekolah (ilustrasi bawaan atau foto sekolah sendiri), kartu kaca, tab Guru & Staf / Orang Tua, dan panel **Mode Demo** di samping.
 - **Tampilan rapor seperti e-Rapor** (v1.16.0): menu **Tampilan Rapor** untuk operator. Mapel di rapor dikelompokkan (Mata Pelajaran Wajib, Pilihan, Muatan Lokal; nama dan jumlah kelompok bisa diubah) dan diurutkan **per tingkat kelas**. Operator mengunggah **logo sekolah, logo daerah, gambar kop, tanda tangan kepala sekolah, dan stempel** (diperkecil dan dibuang latar putihnya di HP/komputer sebelum dikirim). TTD dan stempel hanya tercetak pada rapor yang sudah disetujui. Pengaturan cetak: margin, posisi TTD kepala sekolah (sebaris atau di tengah bawah), isi TTD, nama wali kelas, subjudul kelompok, jenis kop, nomor halaman pertama PDF. Ekstrakurikuler punya **jenis** (Pramuka, Olahraga, Seni, dll.) yang ikut ke rapor dan ekspor e-Rapor.
 - **Uji otomatis** (sejak v1.10.0): `uji/` + GitHub Actions (`.github/workflows/uji.yml`). Setiap perubahan yang diunggah diuji otomatis; hasilnya tanda ✓/✗ di samping commit.
 
@@ -21,13 +22,6 @@ Satu-satunya pengaturan ada di `js/config.js`:
 ```js
 window.CONFIG = { GAS_URL: 'https://script.google.com/macros/s/ID_DEPLOYMENT/exec' };
 ```
-**Foto sekolah (pilihan, v1.16.1).** Halaman depan, halaman Masuk, dan Portal Orang Tua menampilkan lembar rapor contoh. Untuk menggantinya dengan foto sekolah:
-1. Siapkan foto (gedung, halaman, atau kegiatan sekolah), lebar sekitar 1200 px, ukuran di bawah 200 KB, format .jpg atau .webp.
-2. Unggah ke folder `img/` dengan nama `sekolah.jpg`.
-3. Di `js/config.js`, hapus `//` di depan baris `FOTO_SEKOLAH: './img/sekolah.jpg'`, lalu push.
-
-Pakai foto milik sekolah sendiri, atau foto yang lisensinya membolehkan dipakai ulang. Bila foto memperlihatkan wajah siswa, pastikan sekolah sudah mendapat izin orang tua.
-
 Jangan menaruh sandi, token, atau API key di repository ini — semua rahasia tersimpan di Script Properties backend.
 
 ## Struktur
