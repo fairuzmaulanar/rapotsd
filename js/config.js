@@ -7,5 +7,5 @@ window.CONFIG = {
   GAS_URL: 'https://script.google.com/macros/s/AKfycbze-Gxv3CF_oaAeYqT8oWMlSuVYY4ww6djAfQekI38OElFCFw1CODoJ5uMq03Mn39GvFg/exec',
   // (pilihan) foto sekolah di halaman depan & halaman masuk. Hapus baris ini bila ingin kembali ke gambar lembar rapor.
   // Foto: Nuril Ahsan, Tulungagung (Unsplash, bebas dipakai). Untuk foto sekolah sendiri: unggah ke img/sekolah.jpg lalu tulis './img/sekolah.jpg'.
-  FOTO_SEKOLAH: 'https://id.wikipedia.org/wiki/Sekolah_internasional'
+  FOTO_SEKOLAH: 'img/Jakarta_International_School.jpg'
 };
