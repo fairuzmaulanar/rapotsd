@@ -1,6 +1,6 @@
-// Uji tampilan v1.16.2 di Chromium: data yang diketik/diimpor tidak hilang dan tidak tertukar.
+// Uji tampilan v1.16.2–v1.16.3 di Chromium: data yang diketik/diimpor tidak hilang dan tidak tertukar.
 // Absensi diketik cepat, antrean simpan setelah muat ulang & ganti akun, impor nilai (sel kosong), impor siswa (NIS vs NISN),
-// TP belum disimpan, pencarian di grid nilai, pilih semua di Persetujuan, keputusan di portal orang tua, tautan rusak.
+// perubahan belum disimpan (TP, Rombel & Pengampu, Tampilan Rapor), pencarian di grid nilai, pilih semua di Persetujuan, keputusan di portal orang tua, tautan rusak.
 'use strict';
 const path = require('path'), fs = require('fs'), http = require('http');
 process.env.KODE = process.env.KODE || path.join(__dirname, '../backend');
@@ -244,6 +244,81 @@ const server = http.createServer((req, res) => {
     await page.fill(ta, 'Suntingan yang dibuang'); await page.click('.tab-mapel a[href="#/sumatif"]'); await page.waitForSelector(tanya); await page.click(buang);
     await page.waitForFunction(() => location.hash === '#/sumatif'); await tunggu(page, 600);
     cek(!await page.$(ta) && tpBuku()[0].d === 'Teks TP hasil suntingan', 'TP: "Buang perubahan" → pindah halaman, server tidak berubah');
+    await ctx.close();
+  });
+
+  // 6b. Rombel & Pengampu: pengampu/KKTP/bobot belum disimpan (v1.16.3)
+  await bagian(async () => {
+    const { ctx, page } = await konteks(SOP, { lsAwal: { 'rk:ctx': { rombelOp: R4.id, tabRombel: 'pengampu' } } });
+    const tanya = 'dialog.modal:has-text("Perubahan belum disimpan")', batal = tanya + ' .modal-f [data-i="0"]', buang = tanya + ' .modal-f [data-i="1"]';
+    const kktp = `tr[data-mr="${MR.id}"] [data-k="kktp"]`, diServer = () => Number(tabel('MapelRombel').find(m => m.id === MR.id).kktp), awal = diServer();
+    const lain = rombel.find(r => r.nama === '5A');
+    await page.goto(URL0 + '#/rombel'); await page.waitForSelector(kktp);
+    await page.click(`[data-pilih="${lain.id}"]`); await tunggu(page, 200);
+    cek(!await page.$(tanya) && !await page.$(kktp), 'Rombel: tanpa perubahan, pindah kelas tanpa pertanyaan');
+    await page.click(`[data-pilih="${R4.id}"]`); await page.fill(kktp, '61');
+    await page.click('.side a.nav[href="#/siswa"]'); await page.waitForSelector(tanya);
+    cek(/Kelas 4A belum disimpan/.test(await page.textContent(tanya)), 'Rombel: pertanyaan menyebut apa yang belum disimpan', await page.textContent(tanya));
+    await page.click(batal); await tunggu(page, 150);
+    cek(await page.evaluate(() => location.hash) === '#/rombel' && await page.inputValue(kktp) === '61', 'Rombel: Batal → tetap di halaman, isian utuh');
+    await page.click('[data-tab] [data-v="anggota"]'); await page.waitForSelector(tanya); await page.click(batal); await tunggu(page, 150);
+    cek(await page.inputValue(kktp) === '61' && await page.getAttribute('[data-tab] [data-v="pengampu"]', 'aria-selected') === 'true', 'Rombel: pindah tab dibatalkan, tab lama tetap terpilih');
+    await page.click(`[data-pilih="${lain.id}"]`); await page.waitForSelector(tanya); await page.click(batal); await tunggu(page, 150);
+    cek(await page.inputValue(kktp) === '61', 'Rombel: pindah kelas dibatalkan, isian utuh');
+    await page.click('[data-ubah]'); await page.waitForSelector(tanya); await page.click(buang); await page.waitForSelector('dialog.modal [name=wali_id]');
+    await page.click('dialog.modal .modal-f [data-i="0"]'); await tunggu(page, 150);
+    cek(Number(await page.inputValue(kktp)) === awal, 'Rombel: "Buang perubahan" mengembalikan angka tersimpan', await page.inputValue(kktp));
+    await page.fill(kktp, '62'); await page.click('.side a.nav[href="#/siswa"]'); await page.waitForSelector(tanya); await page.click(batal);
+    cek(true, 'Rombel: setelah dibuang, perubahan berikutnya tetap dijaga');
+    await page.click('[data-simpan-mr]'); await page.waitForSelector('.toast:has-text("disimpan")'); await tunggu(page, 200);
+    await page.click('.side a.nav[href="#/siswa"]'); await page.waitForFunction(() => location.hash === '#/siswa'); await tunggu(page, 200);
+    cek(diServer() === 62 && !await page.$(tanya), 'Rombel: setelah disimpan, pindah halaman tanpa pertanyaan', String(diServer()));
+    await ctx.close();
+  });
+
+  // 6c. Tampilan Rapor: urutan mapel, kelompok, dan tata letak cetak belum disimpan (v1.16.3)
+  await bagian(async () => {
+    const { ctx, page } = await konteks(SOP, { lsAwal: { 'rk:ctx': { tabTampilan: 'mapel', tingkatTampilan: 3 } } });
+    const tanya = 'dialog.modal:has-text("Perubahan belum disimpan")', batal = tanya + ' .modal-f [data-i="0"]', buang = tanya + ' .modal-f [data-i="1"]';
+    const baris = () => page.$$eval('[data-row]', a => a.map(x => x.dataset.row)), pergi = '.side a.nav[href="#/siswa"]';
+    await page.goto(URL0 + '#/tampilan-rapor'); await page.waitForSelector('[data-row]', { timeout: 15000 });
+    await page.click(pergi); await page.waitForFunction(() => location.hash === '#/siswa');
+    cek(!await page.$(tanya), 'Tampilan Rapor: tanpa perubahan, pindah halaman tanpa pertanyaan');
+    await page.click('.side a.nav[href="#/tampilan-rapor"]'); await page.waitForSelector('[data-row]');
+    const semula = await baris(); await page.click(`[data-row="${semula[1]}"] [data-naik]`); await tunggu(page, 150);
+    const diubah = await baris();
+    await page.click(pergi); await page.waitForSelector(tanya);
+    cek(/Urutan mapel Kelas 3 belum disimpan/.test(await page.textContent(tanya)), 'Tampilan Rapor: urutan mapel belum disimpan ditanyakan', await page.textContent(tanya));
+    await page.click(batal); await tunggu(page, 150);
+    cek((await baris()).join() === diubah.join() && diubah.join() !== semula.join(), 'Tampilan Rapor: Batal → urutan yang diubah utuh');
+    // kelompok baru: nama yang diketik bertahan saat daftar digambar ulang, dan mapel yang dipindah ke sana ikut setelah kelompok disimpan
+    await page.click('[data-k-tambah]'); await page.locator('[data-kel-list] [data-k] input').last().fill('Kelompok Uji'); await tunggu(page, 100);
+    const pindah = diubah[2]; await page.selectOption(`[data-row="${pindah}"] [data-kel]`, { index: await page.$$eval('[data-kel-list] [data-k]', a => a.length) - 1 }); await tunggu(page, 200);
+    cek(await page.locator('[data-kel-list] [data-k] input').last().inputValue() === 'Kelompok Uji', 'Tampilan Rapor: nama kelompok yang diketik tidak hilang saat mapel dipindah');
+    // tata letak cetak: berubah di tab lain, tidak terbuang saat kelompok disimpan
+    await page.click('[data-tabtl] [data-v="cetak"]'); await page.fill('[name=margin_kiri]', '22'); await page.press('[name=margin_kiri]', 'Tab');
+    await page.click(pergi); await page.waitForSelector(tanya); const t3 = await page.textContent(tanya); await page.click(batal);
+    cek(/Urutan mapel Kelas 3, Kelompok mapel, Tata letak cetak belum disimpan/.test(t3), 'Tampilan Rapor: ketiga bagian disebut', t3);
+    await page.click('[data-tabtl] [data-v="mapel"]');
+    // server menolak selama ada rapor yang menunggu persetujuan (5A di data contoh): isian tidak boleh hilang
+    await page.click('[data-k-simpan]'); await page.waitForSelector('.toast:has-text("menunggu persetujuan")'); await tunggu(page, 200);
+    cek(await page.locator('[data-kel-list] [data-k] input').last().inputValue() === 'Kelompok Uji' && (await baris()).includes(pindah), 'Tampilan Rapor: ditolak server, isian tetap utuh');
+    tabel('StatusRapor').filter(x => x.status === 'diajukan').forEach(x => g.run(`setStatus_('${x.rombel_id}', '${x.periode_id}', '${x.jenis}', { status: 'draft' })`));
+    await page.click('[data-k-simpan]'); await page.waitForSelector('.toast:has-text("Kelompok mapel disimpan")'); await tunggu(page, 300);
+    const kel = tabel('KelompokMapel').find(k => k.nama === 'Kelompok Uji');
+    cek(kel && await page.inputValue(`[data-row="${pindah}"] [data-kel]`) === kel.id && !!await page.$('.badge.warn:has-text("Belum disimpan")'), 'Tampilan Rapor: menyimpan kelompok tidak membuang urutan yang belum disimpan');
+    await page.click('[data-simpan-urut]'); await page.waitForSelector('.toast:has-text("Urutan mapel Kelas 3 disimpan")'); await tunggu(page, 200);
+    cek((tabel('MapelRapor').find(x => String(x.tingkat) === '3' && x.mapel_id === pindah) || {}).kelompok_id === kel.id, 'Tampilan Rapor: urutan & kelompok tersimpan di server');
+    await page.click('[data-tabtl] [data-v="cetak"]');
+    cek(await page.inputValue('[name=margin_kiri]') === '22', 'Tampilan Rapor: margin yang belum disimpan tetap ada setelah bagian lain disimpan');
+    await page.click(pergi); await page.waitForSelector(tanya); const t1 = (await page.textContent(tanya + ' .modal-b p')).trim(); await page.click(batal);
+    cek(/^Tata letak cetak belum disimpan/.test(t1), 'Tampilan Rapor: hanya tata letak yang masih ditanyakan', t1);
+    await page.click('[data-form-cetak] button[type=submit]'); await page.waitForSelector('.toast:has-text("Tata letak cetak disimpan")'); await tunggu(page, 200);
+    await page.click(pergi); await page.waitForFunction(() => location.hash === '#/siswa');
+    cek(!await page.$(tanya) && String(J(g.run('pengaturan_()')).margin_kiri) === '22', 'Tampilan Rapor: semua tersimpan, pindah halaman tanpa pertanyaan');
+    await page.click('.side a.nav[href="#/tampilan-rapor"]'); await page.waitForSelector('[data-form-cetak]'); await page.click('[data-tabtl] [data-v="mapel"]'); await page.click(`[data-row="${(await baris())[1]}"] [data-naik]`);
+    await page.click(pergi); await page.waitForSelector(tanya); await page.click(buang); await page.waitForFunction(() => location.hash === '#/siswa');
+    cek(true, 'Tampilan Rapor: "Buang perubahan" → pindah halaman');
     await ctx.close();
   });
 

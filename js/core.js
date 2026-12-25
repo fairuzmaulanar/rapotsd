@@ -5,7 +5,7 @@
    ============================================================ */
 'use strict';
 
-const APP_VERSI = '1.16.2';
+const APP_VERSI = '1.16.3';
 
 /* ---------- Utilitas DOM & HTML aman ---------- */
 const $ = (s, el = document) => el.querySelector(s);
@@ -116,7 +116,9 @@ const Tab = (() => {
     }
     if (fokusBerikut === id) { fokusBerikut = null; const s = $('[role=tab][aria-selected=true]', daftar); if (s) s.focus({ preventScroll: true }); }
   }
-  return { pasang };
+  /** Perpindahan tab dibatalkan (mis. ada isian belum disimpan): tandai lagi tab yang masih tampil. */
+  function kembali(daftar, nilai) { fokusBerikut = null; if (daftar) atur(daftar, nilai); }
+  return { pasang, kembali };
 })();
 
 const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
@@ -725,7 +727,7 @@ const Jaga = (() => {
   let fn = null, janji = null;
   const kotor = () => !!(fn && fn());
   return {
-    /** f() → true selama ada perubahan yang belum disimpan. Dilepas otomatis saat halaman berganti. */
+    /** f() → true (atau nama bagiannya, mis. "Tata letak cetak") selama ada perubahan yang belum disimpan. Dilepas otomatis saat halaman berganti. */
     pasang(f) { fn = f; },
     lepas() { fn = null; },
     kotor,
@@ -733,7 +735,8 @@ const Jaga = (() => {
     /** true = boleh pindah (tidak ada perubahan, atau pengguna memilih membuangnya). */
     izin() {
       if (!kotor()) return Promise.resolve(true);
-      if (!janji) janji = konfirmasi('Perubahan belum disimpan', 'Isian di halaman ini belum disimpan dan akan hilang bila Anda melanjutkan.', 'Buang perubahan', 'danger')
+      const apa = fn();
+      if (!janji) janji = konfirmasi('Perubahan belum disimpan', (typeof apa === 'string' ? apa : 'Isian di halaman ini') + ' belum disimpan dan akan hilang bila Anda melanjutkan.', 'Buang perubahan', 'danger')
         .then(ya => { janji = null; if (ya) fn = null; return !!ya; });
       return janji;
     }
