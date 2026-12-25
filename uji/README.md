@@ -19,6 +19,7 @@ dengan data contoh lengkap (6 kelas, 156 siswa). Tidak perlu akun Google dan tid
 | `ui114.js` | Halaman Pesan, Kontak & Superadmin di HP 320/375 px & komputer, masuk superadmin, tur demo superadmin, alur blast guru, detail kontak, antrean kepala sekolah. |
 | `ui115.js` | Halaman Data Kokurikuler (tema, kegiatan, kelompok), penilaian koordinator di HP, Kokurikuler Kelas wali, tabel kokurikuler di lembar rapor. |
 | `ui116.js` | Halaman Tampilan Rapor (3 tab) di HP 320/375 px & komputer, ubah urutan & kelompok, unggah logo/TTD/stempel dengan buang latar putih, tata letak cetak + pratinjau & PDF contoh, TTD di rapor wali & portal orang tua, jenis ekskul. |
+| `ui1162.js` | Data tidak hilang atau tertukar: absensi diketik cepat, antrean simpan setelah muat ulang & ganti akun, impor nilai dengan sel kosong, impor siswa (NIS/NISN), TP belum disimpan, pencarian di grid nilai, pilih semua di Persetujuan, keputusan di portal orang tua. |
 | `lama/` | Kode server versi lama, untuk menguji pemasangan versi baru di atas database lama. |
 
 Menjalankan sendiri (perlu Node.js 20 atau lebih baru):

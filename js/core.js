@@ -5,7 +5,7 @@
    ============================================================ */
 'use strict';
 
-const APP_VERSI = '1.16.0';
+const APP_VERSI = '1.16.2';
 
 /* ---------- Utilitas DOM & HTML aman ---------- */
 const $ = (s, el = document) => el.querySelector(s);
@@ -210,6 +210,7 @@ function bersihkanSisaSesi() {
   }
 })();
 function simpanSesi(token, user, bersama = S.bersama) {
+  if (S.user && S.user.id !== user.id) Simpan.lepas();   // ganti akun tanpa keluar: antrean tetap milik akun lama
   S.token = token; S.user = user; S.bersama = !!bersama;
   if (S.bersama) { SS.set('rk:sesi', { token, user }); LS.del('rk:sesi'); }
   else { LS.set('rk:sesi', { token, user }); SS.del('rk:sesi'); }
@@ -217,6 +218,8 @@ function simpanSesi(token, user, bersama = S.bersama) {
 }
 function keluar(pesan) {
   const uid = S.user && S.user.id;
+  Simpan.lepas();   // v1.16.2: antrean disimpan untuk pemiliknya, tidak boleh terkirim dengan sesi pengguna berikutnya
+  Jaga.lepas();
   S.token = null; S.user = null; S.boot = null; S.bersama = false;
   LS.del('rk:sesi'); SS.del('rk:sesi');
   if (uid) LS.del('rk:boot:' + uid);
@@ -251,20 +254,20 @@ const API = (() => {
     if (!window.CONFIG || !CONFIG.GAS_URL || /GANTI_DENGAN/.test(CONFIG.GAS_URL)) {
       const e = new Error('URL server belum diisi. Isi GAS_URL di js/config.js.'); e.code = 'CONFIG'; throw e;
     }
-    const ctl = new AbortController();
+    const ctl = new AbortController(), token = S.token;
     const to = setTimeout(() => ctl.abort(), opt.timeout || 45000);
     if (!opt.silent) TopProg.start();
     try {
       const res = await fetch(CONFIG.GAS_URL, {
         method: 'POST', redirect: 'follow', signal: ctl.signal,
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ action, token: S.token, data: data || {} })
+        body: JSON.stringify({ action, token, data: data || {} })
       });
       let j;
       try { j = await res.json(); } catch (e) { const x = new Error('Server mengembalikan respons tidak valid. Pastikan Web App di-deploy dengan akses "Anyone".'); x.code = 'NET'; throw x; }
       if (!j.success) {
         const e = new Error(j.message || 'Terjadi kesalahan.'); e.code = j.code;
-        if (j.code === 'SESI') keluar('Sesi Anda berakhir. Silakan masuk lagi.');
+        if (j.code === 'SESI' && token && token === S.token) keluar('Sesi Anda berakhir. Silakan masuk lagi.');   // jawaban untuk sesi lama tidak mengeluarkan sesi yang sekarang
         throw e;
       }
       return j.data;
@@ -301,7 +304,8 @@ const API = (() => {
     if (!BACA.test(action)) { epoch++; return post(action, data, opt); }
     const k = epoch + '|' + kunci(action, data);
     if (inflight.has(k)) return inflight.get(k);
-    const p = post(action, data, opt).then(r => { if (action !== 'batch') cacheSet(action, data, r); return r; });
+    const id = S.user && S.user.id;   // jawaban yang datang setelah ganti akun tidak masuk cache akun lain
+    const p = post(action, data, opt).then(r => { if (action !== 'batch' && id === (S.user && S.user.id)) cacheSet(action, data, r); return r; });
     inflight.set(k, p);
     p.then(() => inflight.delete(k), () => inflight.delete(k));
     return p;
@@ -337,8 +341,10 @@ const API = (() => {
       const calls = antri.splice(0, 10);
       if (!calls.length) return;
       if (calls.length === 1) { call(calls[0].action, calls[0].data, { silent: true }).catch(() => {}); return; }
+      const id = S.user && S.user.id;
       try {
         const res = await post('batch', { calls }, { silent: true });
+        if (id !== (S.user && S.user.id)) return;
         res.forEach((r, i) => { if (r.success) cacheSet(calls[i].action, calls[i].data, r.data); });
       } catch (e) { /* prefetch boleh gagal diam-diam */ }
     }, 30);
@@ -358,11 +364,14 @@ const API = (() => {
    ANTREAN SIMPAN OTOMATIS (optimistic UI)
    Perubahan sel ditampung, digabung per sel, dikirim tiap ~0,7 dtk.
    Bertahan saat offline/refresh (disimpan di localStorage).
+   v1.16.2: isi antrean terikat pada satu pengguna (pemilik). Saat keluar/ganti akun antrean dilepas dari
+   memori dan tetap tersimpan di perangkat sampai pemiliknya masuk lagi.
    ============================================================ */
 const Simpan = (() => {
   const q = new Map();
-  let status = 'idle', terakhir = null, galat = '';
+  let status = 'idle', terakhir = null, galat = '', pemilik = null;
   const dengar = new Set();
+  const kunciLS = id => 'rk:antrian:' + id;
   const PERM = ['VALIDASI', 'TERKUNCI', 'AKSES', 'DATA'];
 
   function emit() { dengar.forEach(f => { try { f(info()); } catch (e) {} }); }
@@ -372,9 +381,27 @@ const Simpan = (() => {
     return { status, terakhir, pending, galat };
   }
   function persist() {
+    if (!pemilik) return;
     const o = {};
-    q.forEach((it, k) => { if (it.changes.size || it.sending) o[k] = { action: it.action, base: it.base, changes: [...it.changes.entries(), ...(it.sending ? [...it.sending.entries()] : [])] }; });
-    LS.set('rk:antrian:' + (S.user ? S.user.id : '-'), o);
+    // urutan penting: yang sedang dikirim (lebih lama) dulu, lalu yang terbaru → saat dipulihkan nilai terakhir yang menang
+    q.forEach((it, k) => { if (it.changes.size || it.sending) o[k] = { action: it.action, base: it.base, changes: [...(it.sending ? it.sending.entries() : []), ...it.changes.entries()] }; });
+    if (Object.keys(o).length) LS.set(kunciLS(pemilik), o); else LS.del(kunciLS(pemilik));
+  }
+  /** Lepaskan antrean dari memori (keluar/ganti akun). Yang belum terkirim tetap di perangkat atas nama pemiliknya. */
+  function lepas() {
+    persist();
+    q.forEach(it => clearTimeout(it.timer));
+    q.clear();
+    pemilik = null; status = 'idle'; terakhir = null; galat = '';
+    emit();
+  }
+  /** Kiriman yang jawabannya datang setelah antrean dilepas: buang dari simpanan perangkat, kecuali sel itu sudah diubah lagi. */
+  function sudahTerkirim(id, key, terkirim) {
+    const o = LS.get(kunciLS(id), {}), x = o[key];
+    if (!x) return;
+    x.changes = x.changes.filter(([k, v]) => !(terkirim.has(k) && JSON.stringify(terkirim.get(k)) === JSON.stringify(v)));
+    if (!x.changes.length) delete o[key];
+    if (Object.keys(o).length) LS.set(kunciLS(id), o); else LS.del(kunciLS(id));
   }
   function item(key, action, base) {
     let it = q.get(key);
@@ -383,6 +410,8 @@ const Simpan = (() => {
   }
   /** changes: array [cellKey, payload] */
   function tambah(key, action, base, changes, cb = {}) {
+    if (!S.user) return;
+    if (pemilik !== S.user.id) { if (pemilik) lepas(); pemilik = S.user.id; }
     const it = item(key, action, base);
     it.base = base;
     if (cb.onSaved) it.onSaved = cb.onSaved;
@@ -403,16 +432,19 @@ const Simpan = (() => {
     if (!it || !it.changes.size) return;
     if (it.busy) { it.lagi = true; return; }
     it.busy = true;
-    it.sending = it.changes;
+    const kiriman = it.sending = it.changes, milik = pemilik;
+    const dilepas = () => q.get(key) !== it;   // pengguna sudah keluar/berganti selagi menunggu jawaban
     it.changes = new Map();
     status = 'saving'; emit();
     try {
-      const r = await API.call(it.action, Object.assign({}, it.base, { changes: [...it.sending.values()] }), { silent: true });
+      const r = await API.call(it.action, Object.assign({}, it.base, { changes: [...kiriman.values()] }), { silent: true });
+      if (dilepas()) return sudahTerkirim(milik, key, kiriman);
       it.tries = 0; terakhir = new Date(); galat = '';
       it.sending = null;
       if (it.onSaved) it.onSaved(r);
       status = sisa() ? 'pending' : 'saved';
     } catch (e) {
+      if (dilepas()) return;   // tetap tersimpan di perangkat, dikirim ulang saat pemiliknya masuk lagi
       if (PERM.includes(e.code)) {
         galat = e.message;
         const dibuang = it.sending; it.sending = null;
@@ -430,14 +462,15 @@ const Simpan = (() => {
       }
     } finally {
       it.busy = false;
-      persist(); emit();
-      if (it.lagi) { it.lagi = false; if (it.changes.size) jadwal(key, 300); }
+      if (!dilepas()) { persist(); emit(); }
+      if (it.lagi && !dilepas()) { it.lagi = false; if (it.changes.size) jadwal(key, 300); }
     }
   }
   function sisa() { let n = 0; q.forEach(it => { n += it.changes.size; }); return n; }
   function flushAll() { q.forEach((it, k) => { if (it.changes.size) flush(k); }); }
   function pulihkan() {
-    const o = LS.get('rk:antrian:' + (S.user ? S.user.id : '-'), {});
+    if (!S.user) return;
+    const o = LS.get(kunciLS(S.user.id), {});
     Object.keys(o).forEach(k => { const x = o[k]; tambah(k, x.action, x.base, x.changes); });
   }
   function hasPending(key) { const it = q.get(key); return !!(it && (it.changes.size || it.busy)); }
@@ -451,8 +484,8 @@ const Simpan = (() => {
       });
     }
   });
-  window.addEventListener('beforeunload', e => { if (sisa()) { persist(); e.preventDefault(); e.returnValue = ''; } });
-  return { tambah, flush, flushAll, info, on: f => { dengar.add(f); return () => dengar.delete(f); }, pulihkan, hasPending, pending };
+  window.addEventListener('beforeunload', e => { if (info().pending) { persist(); e.preventDefault(); e.returnValue = ''; } });
+  return { tambah, lepas, flush, flushAll, info, on: f => { dengar.add(f); return () => dengar.delete(f); }, pulihkan, hasPending, pending };
 })();
 
 /* ---------- Toast ---------- */
@@ -678,14 +711,40 @@ function route(pola, def) {
   R.routes.push(Object.assign({ pola, re, keys }, def));
 }
 function go(path) { if (location.hash !== '#' + path) location.hash = '#' + path; else render(); }
+/** decodeURIComponent yang tidak melempar galat pada "%" rusak (mis. tautan terpotong). */
+function decodeAman(s) { try { return decodeURIComponent(s); } catch (e) { return s; } }
 function hashInfo() {
-  const h = decodeURIComponent(location.hash.slice(1)) || '/';
-  const [p, qs] = h.split('?');
+  const h = location.hash.slice(1) || '/', i = h.indexOf('?');
+  const p = decodeAman(i < 0 ? h : h.slice(0, i)), qs = i < 0 ? '' : h.slice(i + 1);
   const q = {};
-  (qs || '').split('&').filter(Boolean).forEach(x => { const [k, v] = x.split('='); q[k] = v || ''; });
+  qs.split('&').filter(Boolean).forEach(x => { const j = x.indexOf('='); q[decodeAman(j < 0 ? x : x.slice(0, j))] = j < 0 ? '' : decodeAman(x.slice(j + 1)); });
   return { path: p || '/', q };
 }
+/* v1.16.2: penjaga halaman yang disimpan dengan tombol (mis. TP): minta persetujuan sebelum isian yang belum disimpan dibuang. */
+const Jaga = (() => {
+  let fn = null, janji = null;
+  const kotor = () => !!(fn && fn());
+  return {
+    /** f() → true selama ada perubahan yang belum disimpan. Dilepas otomatis saat halaman berganti. */
+    pasang(f) { fn = f; },
+    lepas() { fn = null; },
+    kotor,
+    get bertanya() { return !!janji; },
+    /** true = boleh pindah (tidak ada perubahan, atau pengguna memilih membuangnya). */
+    izin() {
+      if (!kotor()) return Promise.resolve(true);
+      if (!janji) janji = konfirmasi('Perubahan belum disimpan', 'Isian di halaman ini belum disimpan dan akan hilang bila Anda melanjutkan.', 'Buang perubahan', 'danger')
+        .then(ya => { janji = null; if (ya) fn = null; return !!ya; });
+      return janji;
+    }
+  };
+})();
+window.addEventListener('beforeunload', e => { if (Jaga.kotor()) { e.preventDefault(); e.returnValue = ''; } });
+/** Gambar ulang halaman karena data berubah di latar; tidak dilakukan bila ada isian yang belum disimpan. */
+function gambarUlang() { if (!Jaga.kotor()) render(); }
 async function render() {
+  Jaga.lepas();
+  R.hash = location.hash;
   const { path, q } = hashInfo();
   let def = null, params = {};
   for (const r of R.routes) {
@@ -718,7 +777,14 @@ async function render() {
     const b = $('[data-coba]', view); if (b) b.onclick = () => render();
   }
 }
-window.addEventListener('hashchange', render);
+window.addEventListener('hashchange', async () => {
+  if (!Jaga.kotor()) return render();
+  const tujuan = location.hash;
+  if (tujuan === R.hash) return;
+  history.replaceState(history.state, '', R.hash || '#/');   // alamat tetap menunjuk halaman yang masih tampil
+  Laci.tutup(false);
+  if (!Jaga.bertanya && await Jaga.izin()) location.hash = tujuan;
+});
 
 /* ---------- Boot data (sekali per sesi, disimpan untuk muat instan) ---------- */
 async function muatBoot(paksa) {
@@ -926,7 +992,7 @@ const Shell = (() => {
       <label class="card pad row" style="cursor:pointer"><input type="radio" name="pr" value="${p.id}" ${p.id === S.periodeId ? raw('checked') : ''}>
       <span class="grow"><b>${B.periodeLabel(p)}</b></span>${isTrue(p.aktif) ? html`<span class="badge ok">Aktif</span>` : ''}</label>`)}</div>`,
       aksi: [{ label: 'Batal', kelas: 'ghost', nilai: null }, { label: 'Gunakan', kelas: 'primary', onClick: bg => { const r = $('input[name=pr]:checked', bg); return r ? r.value : null; } }] });
-    if (v && v !== S.periodeId) setPeriode(v);
+    if (v && v !== S.periodeId && await Jaga.izin()) setPeriode(v);
   }
   async function menuAkun() {
     const v = await modal({ judul: S.user.nama, isi: html`<div class="col">
@@ -938,8 +1004,15 @@ const Shell = (() => {
     return v;
   }
   async function aksiAkun(a, wajib) {
-    if (a === 'keluar') { if (Simpan.info().pending && !await konfirmasi('Masih ada perubahan', 'Ada perubahan yang belum terkirim. Tetap keluar?', 'Keluar', 'danger')) return; keluar(); }
-    if (a === 'segar') { Object.keys(localStorage).filter(k => k.startsWith('rk:c:')).forEach(k => LS.del(k)); await muatBoot(true); toast('Data diperbarui dari server.', 'ok'); render(); }
+    if (a === 'keluar') {
+      if (!await Jaga.izin()) return;
+      if (Simpan.info().pending && !await konfirmasi('Masih ada perubahan', 'Ada perubahan yang belum terkirim ke server. Bila Anda keluar, perubahan itu disimpan di perangkat ini dan baru dikirim saat Anda masuk lagi di perangkat ini. Tetap keluar?', 'Keluar', 'danger')) return;
+      keluar();
+    }
+    if (a === 'segar') {
+      if (!await Jaga.izin()) return;
+      Object.keys(localStorage).filter(k => k.startsWith('rk:c:')).forEach(k => LS.del(k)); await muatBoot(true); toast('Data diperbarui dari server.', 'ok'); render();
+    }
     if (a === 'sandi') {
       await modal({ judul: 'Ganti Kata Sandi', isi: html`<div class="col">
         ${wajib ? html`<div class="alert warn">${ic('key')}<div>Anda masih memakai <b>sandi awal dari operator</b>. Ganti sekarang agar akun hanya bisa dibuka oleh Anda. Pesan ini muncul setiap masuk sampai sandi diganti.</div></div>` : ''}

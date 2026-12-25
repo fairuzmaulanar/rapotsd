@@ -112,11 +112,15 @@ const Cetak = (() => {
     return html`<div class="rp-verif"><span data-qr="${urlVerifikasi(r.kode)}"></span>
       <div><b>Verifikasi keaslian rapor</b><br>Pindai kode QR atau buka ${urlVerifikasi(r.kode)}<br>Kode: <b>${r.kode}</b> · Sidik: ${String(r.hash || '').slice(0, 16)}</div></div>`;
   }
+  /** Bunyi keputusan kenaikan/kelulusan; dipakai lembar rapor dan portal orang tua. */
+  function teksKeputusan(tingkat, naik) {
+    const t = Number(tingkat);
+    if (t >= 6) return naik === 'ya' ? 'LULUS' : 'BELUM LULUS';
+    return naik === 'ya' ? 'Naik ke Kelas ' + ROMAWI[t + 1] + ' (' + ANGKA[t + 1] + ')' : 'Tinggal di Kelas ' + ROMAWI[t] + ' (' + ANGKA[t] + ')';
+  }
   function keputusan(d, r) {
     if (d.jenis !== 'SAS' || Number(d.periode.semester) !== 2 || !r.naik) return '';
-    const t = Number(d.rombel.tingkat);
-    if (t >= 6) return html`<div class="rp-sec">Keputusan</div><p>Berdasarkan pencapaian seluruh kompetensi, peserta didik dinyatakan: <b>${r.naik === 'ya' ? 'LULUS' : 'BELUM LULUS'}</b></p>`;
-    return html`<div class="rp-sec">Keputusan</div><p>Berdasarkan pencapaian seluruh kompetensi, peserta didik ditetapkan: <b>${r.naik === 'ya' ? 'Naik ke Kelas ' + ROMAWI[t + 1] + ' (' + ANGKA[t + 1] + ')' : 'Tinggal di Kelas ' + ROMAWI[t] + ' (' + ANGKA[t] + ')'}</b></p>`;
+    return html`<div class="rp-sec">Keputusan</div><p>Berdasarkan pencapaian seluruh kompetensi, peserta didik ${Number(d.rombel.tingkat) >= 6 ? 'dinyatakan' : 'ditetapkan'}: <b>${teksKeputusan(d.rombel.tingkat, r.naik)}</b></p>`;
   }
 
   /** v1.15.0: kolom kegiatan kokurikuler: nama kegiatan, tema, dan dimensi yang dikuatkan (rapor beku lama tanpa dimensi tetap tampil). */
@@ -232,6 +236,6 @@ const Cetak = (() => {
     st.textContent = `@media print { @page { size: ${ukuran} ${orientasi === 'landscape' && kertas !== 'F4L' ? 'landscape' : ''}; margin: 0; } }`;
     setTimeout(() => window.print(), 60);
   }
-  return { lembar, lembarIdentitas, leger, gambarQR, cetak, urlVerifikasi, dokumen, kop,
+  return { lembar, lembarIdentitas, leger, gambarQR, cetak, urlVerifikasi, dokumen, kop, teksKeputusan,
     siapkanGambar, simpanGambar, gambarRapor, tataLetak, kelompokkanMapel, disetujui, CETAK_AWAL };
 })();

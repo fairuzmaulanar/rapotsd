@@ -71,7 +71,7 @@ route('/portal', {
           return html`<article class="card mcard" style="cursor:default"><div class="row between"><b>${m.nama}</b><span class="score ${m.na === null ? '' : ok ? 'ok' : 'err'}">${m.na === null ? '–' : m.na}</span></div>
             <p class="small" style="margin:0;line-height:1.55">${m.deskripsi || html`<span class="muted">Deskripsi belum tersedia.</span>`}</p></article>`; })}</div>
           ${r.catatan ? html`<div class="card pad mt-16"><div class="row mb-8">${ic('edit_note')}<b>Catatan wali kelas</b><span class="small muted">${x.wali.nama}</span></div><p style="margin:0;line-height:1.6">“${r.catatan}”</p></div>` : ''}
-          ${r.naik ? html`<div class="alert ok mt-16">${ic('school')}<div><b>Keputusan:</b> ${r.naik}</div></div>` : ''}`);
+          ${r.naik ? html`<div class="alert ${r.naik === 'ya' ? 'ok' : 'warn'} mt-16">${ic('school')}<div><b>Keputusan:</b> ${Cetak.teksKeputusan(x.rombel.tingkat, r.naik)}</div></div>` : ''}`);
       }
       if (tab === 'koku') {
         mount(box, html`<div class="grid2" style="align-items:start"><div class="col gap-12">${r.kokurikuler.length ? r.kokurikuler.map(k => html`<div class="card pad"><div class="lbl">${k.tema || 'Kokurikuler'}</div><h3 style="margin:4px 0 8px">${k.judul}</h3>

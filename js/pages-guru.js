@@ -35,7 +35,7 @@ const BN = {
         const t = $('[data-terakhir]'); if (t) mount(t, infoTerakhir(bn));   // P3.10
         if (onSaved) onSaved(r);
       },
-      onError: () => { API.invalidate('bukuNilai'); render(); }
+      onError: () => { API.invalidate('bukuNilai'); gambarUlang(); }
     });
   }
 };
@@ -75,7 +75,13 @@ function ctxMapel(daftar, mr, extra = '') {
 }
 function ikatPilihMr(view) {
   const s = $('[data-pilih-mr]', view);
-  if (s) s.onchange = () => { S.ctx.mr = s.value; S.simpanCtx(); render(); };
+  if (!s) return;
+  const awal = s.value;
+  s.onchange = async () => {
+    const baru = s.value;
+    if (Jaga.kotor()) { s.value = awal; if (!await Jaga.izin()) return; }
+    S.ctx.mr = baru; S.simpanCtx(); render();
+  };
 }
 function tanpaMapel(view, judul) {
   mount(view, html`${kepalaHalaman('Penilaian', judul, '')}${kosong('menu_book', 'Belum ada mapel yang Anda ampu', 'Minta operator menetapkan Anda sebagai guru pengampu atau wali kelas pada menu Rombel & Pengampu.')}`);
@@ -179,6 +185,7 @@ route('/tp', {
       ${ctxMapel(daftar, mr)}<div data-isi>${skeleton(5)}</div>`);
     ikatPilihMr(view);
     let lm = null, kotor = false, bn = null;
+    Jaga.pasang(() => kotor);   // v1.16.2: pindah halaman/mapel/periode dengan TP yang belum disimpan → ditanya dulu
     const isi = () => $('[data-isi]', view);
     const gambar = () => {
       const kunci = !bn.bisaTulis || bn.kunciSAS;
@@ -232,6 +239,7 @@ route('/tp', {
         kotor = true; gambar();
       }
       if (a === 'salin') {
+        if (kotor) return toast('Simpan TP yang sudah diubah dulu, lalu salin dari kelas lain.', 'warn');
         const lain = B.mrSaya().filter(m => m.id !== mr.id);
         const sama = lain.filter(m => m.mapel_id === mr.mapel_id);
         const v = await modal({ judul: 'Salin TP dari kelas/semester lain', isi: html`<div class="col">
@@ -438,7 +446,9 @@ route('/nilai', {
       if (tInfo) tInfo.onclick = () => { LS.set('rk:info-sumatif', 1); tInfo.closest('.alert').remove(); };
       $('[data-cari]', view).oninput = debounce(e => {
         const q = e.target.value.toLowerCase().trim();
-        $$('tbody tr', $('[data-grid]', view)).forEach(tr => { const r = bn.siswa[+tr.dataset.ri]; tr.style.display = !q || (r.nama + ' ' + (r.nisn || '')).toLowerCase().includes(q) ? '' : 'none'; });
+        // saringan disimpan di grid → tetap berlaku setelah sel disunting/data diperbarui
+        grid.setFilter(q ? r => (r.nama + ' ' + (r.nisn || '')).toLowerCase().includes(q) : null);
+        if (q && grid.rows[grid.r] && grid.rows[grid.r] !== rowSel) { rowSel = grid.rows[grid.r]; panel(); }
       }, 150);
       $('[data-unduh]', view).onclick = () => templateNilai(bn);
       const imp = $('[data-impor]', view);
@@ -515,15 +525,17 @@ async function imporNilai(bn, grid, selesai) {
         if (!s) return;
         head.forEach((h, j) => {
           if (!tpBy[h]) return;
-          const v = r[j] === '' || r[j] === null || r[j] === undefined ? null : validasiNilai(r[j]);
-          if (v && v.error) { tolak++; return; }
-          changes.push({ t: 'tp', a: s.id, k: tpBy[h], v: v ? v.value : null });
+          // sel kosong di file dilewati: tidak menghapus nilai yang sudah diisi di aplikasi
+          if (r[j] === null || r[j] === undefined || String(r[j]).trim() === '') return;
+          const v = validasiNilai(r[j]);
+          if (v.error) { tolak++; return; }
+          changes.push({ t: 'tp', a: s.id, k: tpBy[h], v: v.value });
         });
       });
-      if (!changes.length) return toast('Tidak ada nilai yang cocok di file.', 'warn');
+      if (!changes.length) return toast('Tidak ada nilai yang cocok di file.' + (tolak ? ' ' + tolak + ' sel tidak valid.' : ''), 'warn');
       BN.kirim(bn, changes);
       grid.refreshAll(); selesai();
-      toast(changes.length + ' nilai diimpor' + (tolak ? ', ' + tolak + ' sel tidak valid dilewati' : '') + '.', 'ok');
+      toast(changes.length + ' nilai diimpor' + (tolak ? ', ' + tolak + ' sel tidak valid dilewati' : '') + '. Sel kosong di file tidak mengubah nilai.', 'ok');
     } catch (e) { toast(e.message, 'err', 'Gagal membaca file'); }
   };
   inp.click();
