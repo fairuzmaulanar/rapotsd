@@ -70,7 +70,20 @@ route('/tampilan-rapor', {
     await muatBoot();
     if (!p.alive()) return;
     let tab = S.ctx.tabTampilan || 'mapel', tingkat = Number(S.ctx.tingkatTampilan) || 1, d = null, baris = [], berubah = false;
-    let cetak = null;
+    let cetak = null, kelAwal = '';
+    /* v1.16.3: urutan, kelompok, dan tata letak disimpan dengan tombol masing-masing → yang belum disimpan ditanyakan sebelum pindah halaman. */
+    const sidikKel = () => JSON.stringify(d.kelompok.map(k => [k.id, String(k.nama).trim()]));
+    const kelBerubah = () => !!d && sidikKel() !== kelAwal;
+    const cetakBerubah = () => !!d && Object.keys(d.cetak).some(k => String(cetak[k]) !== String(d.cetak[k]));
+    Jaga.pasang(() => [berubah && 'Urutan mapel Kelas ' + tingkat, kelBerubah() && 'Kelompok mapel', cetakBerubah() && 'Tata letak cetak'].filter(Boolean).join(', '));
+    /** Pasang data dari server. selesai = bagian yang baru saja disimpan; suntingan bagian lain yang belum disimpan dipertahankan. */
+    const terima = (baru, selesai) => {
+      const kel = selesai !== 'kelompok' && kelBerubah() ? d.kelompok : null, brs = selesai !== 'urutan' && berubah ? baris : null, ctk = selesai !== 'cetak' && cetakBerubah() ? cetak : null;
+      d = baru; kelAwal = sidikKel();
+      cetak = ctk || Object.assign({}, d.cetak);
+      baris = brs || susunBaris(); berubah = !!brs;
+      if (kel) d.kelompok = kel;
+    };
     mount(view, html`${kepalaHalaman('Administrasi', 'Tampilan Rapor', 'Urutan dan kelompok mapel, logo, tanda tangan kepala sekolah, stempel, dan tata letak cetak. Berlaku untuk cetak dan PDF rapor semua kelas.')}
       <div class="seg mb-12" data-tabtl>${[['mapel', 'Urutan mapel'], ['gambar', 'Logo, TTD & stempel'], ['cetak', 'Tata letak cetak']].map(([v, t]) => html`<button data-v="${v}" class="${v === tab ? 'on' : ''}">${t}</button>`)}</div>
       <div class="grid2" style="align-items:start"><div data-isi>${skeleton(6)}</div>
@@ -211,11 +224,10 @@ route('/tampilan-rapor', {
       mount(isi, tab === 'mapel' ? gambarMapel() : tab === 'gambar' ? gambarGambar() : gambarCetak());
       gambarPratinjau();
     };
-    const muat = async () => {
-      d = await API.call('aturRapor', {});
+    const muat = async selesai => {
+      const baru = await API.call('aturRapor', {});
       if (!p.alive()) return;
-      cetak = Object.assign({}, d.cetak);
-      baris = susunBaris(); berubah = false;
+      terima(baru, selesai);
       await Cetak.siapkanGambar({ gambar: Object.fromEntries(Object.keys(d.aset).map(j => [j === 'ttd_kepsek' ? 'ttd_kepsek' : j, d.aset[j].id])) });
       // gambar aset ditaruh di cache Cetak; pratinjau kartu mengambilnya lewat id
       if (p.alive()) gambar();
@@ -227,8 +239,8 @@ route('/tampilan-rapor', {
       const items = urutTampil().flatMap(b => b.mapel_ids.map(id => ({ mapel_id: id, kelompok_id: b.kelompok_id })));
       btn.classList.add('busy');
       try {
-        d = await API.call('simpanUrutanMapel', { tingkat: semua ? [1, 2, 3, 4, 5, 6] : [tingkat], items });
-        baris = susunBaris(); berubah = false; API.invalidate('raporData'); API.invalidate('leger');
+        terima(await API.call('simpanUrutanMapel', { tingkat: semua ? [1, 2, 3, 4, 5, 6] : [tingkat], items }), 'urutan');
+        API.invalidate('raporData'); API.invalidate('leger');
         toast(semua ? 'Urutan mapel diterapkan ke semua kelas.' : 'Urutan mapel Kelas ' + tingkat + ' disimpan.', 'ok'); gambar();
       } catch (ex) { toast(ex.message, 'err'); } finally { btn.classList.remove('busy'); }
     };
@@ -259,7 +271,7 @@ route('/tampilan-rapor', {
       }
       if (b.dataset.reset !== undefined) {
         if (!await konfirmasi('Kembali ke urutan bawaan?', 'Urutan Kelas ' + tingkat + ' kembali mengikuti menu Mapel & Ekskul.', 'Kembalikan')) return;
-        try { d = await API.call('resetUrutanMapel', { tingkat }); baris = susunBaris(); berubah = false; API.invalidate('raporData'); API.invalidate('leger'); gambar(); toast('Urutan Kelas ' + tingkat + ' kembali ke bawaan.', 'ok'); }
+        try { terima(await API.call('resetUrutanMapel', { tingkat }), 'urutan'); API.invalidate('raporData'); API.invalidate('leger'); gambar(); toast('Urutan Kelas ' + tingkat + ' kembali ke bawaan.', 'ok'); }
         catch (ex) { toast(ex.message, 'err'); }
         return;
       }
@@ -283,8 +295,12 @@ route('/tampilan-rapor', {
         const daftar = bacaKel();
         b.classList.add('busy');
         try {
-          await API.call('simpanKelompokMapel', { items: daftar.map(k => ({ id: k.id, nama: k.nama })) });
-          await muat(); API.invalidate('raporData'); toast('Kelompok mapel disimpan.', 'ok');
+          const r = await API.call('simpanKelompokMapel', { items: daftar.map(k => ({ id: k.id, nama: k.nama })) });
+          // kelompok baru mendapat id dari server → mapel yang sudah dipindah ke sana ikut memakai id itu
+          const idBaru = Object.fromEntries(daftar.map((k, i) => [k._id, r[i].id]));
+          baris.forEach(x => { x.kelompok_id = idBaru[x.kelompok_id] || x.kelompok_id; });
+          d.kelompok = r;
+          await muat('kelompok'); API.invalidate('raporData'); toast('Kelompok mapel disimpan.', 'ok');
         } catch (ex) { toast(ex.message, 'err'); } finally { b.classList.remove('busy'); }
         return;
       }
@@ -324,6 +340,8 @@ route('/tampilan-rapor', {
       if (fc) { Object.assign(cetak, nilaiForm(fc)); gambarPratinjau(/^(posisi_ttd_kepsek|isi_ttd|tampil_nama_wali|margin_bawah)$/.test(el.name) ? 'ttd' : /^(kop_rapor|margin_atas)$/.test(el.name) ? 'atas' : null); }
     });
     isi.addEventListener('input', e => {
+      const kr = e.target.closest('[data-kel-list] [data-k]');
+      if (kr) { const k = d.kelompok.find(x => x.id === kr.dataset.k); if (k) k.nama = e.target.value; return; }   // nama yang diketik tidak hilang saat daftar digambar ulang
       const fc = e.target.closest('[data-form-cetak]');
       if (fc && e.target.type === 'number') { const v = Number(e.target.value); if (v >= Number(e.target.min) && v <= Number(e.target.max)) { cetak[e.target.name] = v; gambarPratinjau(); } }
     });
@@ -331,7 +349,7 @@ route('/tampilan-rapor', {
       const fc = e.target.closest('[data-form-cetak]'); if (!fc) return;
       e.preventDefault();
       const b = $('button[type=submit]', fc); b.classList.add('busy');
-      try { await API.call('simpanPengaturan', nilaiForm(fc)); await segarkanBoot(); API.invalidate('raporData'); await muat(); toast('Tata letak cetak disimpan.', 'ok'); }
+      try { await API.call('simpanPengaturan', nilaiForm(fc)); await segarkanBoot(); API.invalidate('raporData'); await muat('cetak'); toast('Tata letak cetak disimpan.', 'ok'); }
       catch (ex) { toast(ex.message, 'err'); } finally { b.classList.remove('busy'); }
     });
     try { await muat(); } catch (ex) { if (p.alive()) mount(isi, kosong('error', 'Tampilan rapor gagal dimuat', ex.message)); }

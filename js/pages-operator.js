@@ -411,7 +411,13 @@ route('/rombel', {
     await muatBoot();
     if (!p.alive()) return;
     const per = B.periode();
-    let aktif = S.ctx.rombelOp && B.rombel(S.ctx.rombelOp).id ? S.ctx.rombelOp : (B.rombelTA()[0] || {}).id, tab = S.ctx.tabRombel || 'pengampu';
+    let aktif = S.ctx.rombelOp && B.rombel(S.ctx.rombelOp).id ? S.ctx.rombelOp : (B.rombelTA()[0] || {}).id, tab = S.ctx.tabRombel || 'pengampu', kotor = false;
+    /** v1.16.3: pengampu/KKTP/bobot yang belum disimpan → tanya dulu, lalu kembalikan tabel ke data tersimpan. */
+    const boleh = async () => {
+      if (!kotor) return true;
+      if (!await Jaga.izin()) return false;
+      detail(); return true;
+    };
     const guruOps = sel => html`<option value="">— Wali kelas (otomatis) —</option>${sortBy(S.boot.pengguna.filter(u => u.aktif), u => u.nama).map(u => html`<option value="${u.id}" ${u.id === sel ? raw('selected') : ''}>${u.nama}</option>`)}`;
     mount(view, html`${kepalaHalaman('Administrasi · TA ' + (per.tahun_ajaran || '-'), 'Rombel & Pengampu', 'Buat rombel, tetapkan wali kelas, isi anggota, lalu atur guru pengampu, KKTP, dan bobot tiap mapel.',
       html`<button class="btn ghost" data-naik>${ic('trending_up', 'sm')}Naik kelas</button><button class="btn primary" data-baru>${ic('add', 'sm')}Rombel baru</button>`)}
@@ -426,6 +432,8 @@ route('/rombel', {
     const detail = async () => {
       const box = $('[data-detail]', view);
       const rb = B.rombel(aktif);
+      kotor = false;
+      if (p.alive()) Jaga.pasang(() => kotor && 'Pengampu, KKTP, atau bobot Kelas ' + rb.nama);
       if (!rb.id) { mount(box, kosong('meeting_room', 'Belum ada rombel', 'Klik "Rombel baru" untuk membuat kelas.')); return; }
       mount(box, html`<div class="card"><div class="card-h"><div><h3>Kelas ${rb.nama} <span class="badge">Fase ${rb.fase}</span></h3><div class="small muted">Wali kelas: <b>${B.user(rb.wali_id).nama || 'belum ditetapkan'}</b></div></div>
         <div class="row"><button class="btn sm ghost" data-ubah>${ic('edit', 'sm')}Ubah</button><button class="btn sm ghost" data-hapus title="Hapus rombel" aria-label="Hapus rombel ${rb.nama}">${ic('delete', 'sm err-t')}</button></div></div>
@@ -463,10 +471,11 @@ route('/rombel', {
       }
     };
     view.addEventListener('click', async e => {
-      const pl = e.target.closest('[data-pilih]'); if (pl) { aktif = pl.dataset.pilih; S.ctx.rombelOp = aktif; S.simpanCtx(); daftar(); detail(); return; }
-      const tb = e.target.closest('[data-tab] button'); if (tb) { tab = tb.dataset.v; S.ctx.tabRombel = tab; S.simpanCtx(); detail(); return; }
+      const pl = e.target.closest('[data-pilih]'); if (pl) { if (!await boleh()) return; aktif = pl.dataset.pilih; S.ctx.rombelOp = aktif; S.simpanCtx(); daftar(); detail(); return; }
+      const tb = e.target.closest('[data-tab] button'); if (tb) { if (!await boleh()) return Tab.kembali($('[data-tab]', view), tab); tab = tb.dataset.v; S.ctx.tabRombel = tab; S.simpanCtx(); detail(); return; }
       const ed = e.target.closest('[data-baru],[data-ubah]');
       if (ed) {
+        if (!await boleh()) return;
         const x = ed.dataset.ubah !== undefined ? B.rombel(aktif) : { tahun_ajaran: per.tahun_ajaran, tingkat: 1 };
         const v = await modal({ judul: x.id ? 'Ubah rombel' : 'Rombel baru', isi: html`<div class="form-grid">
           <div class="field"><label>Tingkat</label><select class="select" name="tingkat">${[1, 2, 3, 4, 5, 6].map(t => html`<option value="${t}" ${Number(x.tingkat) === t ? raw('selected') : ''}>Kelas ${t} (Fase ${t <= 2 ? 'A' : t <= 4 ? 'B' : 'C'})</option>`)}</select></div>
@@ -489,25 +498,33 @@ route('/rombel', {
       }
       const hm = e.target.closest('[data-hapus-mr]');
       if (hm) {
+        if (!await boleh()) return;
         if (!await konfirmasi('Hapus mapel dari rombel?', 'Mapel tidak lagi muncul di rombel ini (nilai yang sudah diisi tetap tersimpan di arsip).', 'Hapus', 'danger')) return;
         await API.call('hapusMapelRombel', { id: hm.dataset.hapusMr }); await segarkanBoot(); detail();
       }
       const ps = e.target.closest('[data-peserta]');
       if (ps) {
+        if (!await boleh()) return;
         const m = B.mr(ps.dataset.peserta), d = await API.call('rombelDetail', { rombel_id: m.rombel_id });
         const kini = String(m.peserta || '').split(',').filter(Boolean);
         const v = await modal({ judul: 'Peserta ' + B.mapel(m.mapel_id).nama, isi: html`<p class="small muted mb-8">Kosongkan semua centang = seluruh siswa mengikuti mapel ini.</p><div class="col">${d.anggota.map(a => html`<label class="check"><input type="checkbox" value="${a.id}" ${kini.includes(a.id) ? raw('checked') : ''}>${a.nama}</label>`)}</div>`,
           aksi: [{ label: 'Batal', kelas: 'ghost', nilai: null }, { label: 'Simpan', kelas: 'primary', onClick: bg => API.call('simpanMapelRombel', { items: [Object.assign({}, m, { peserta: $$('input:checked', bg).map(c => c.value) })] }) }] });
         if (v) { await segarkanBoot(); detail(); toast('Peserta disimpan.', 'ok'); }
       }
-      if (e.target.closest('[data-naik]')) naikKelas();
+      if (e.target.closest('[data-naik]') && await boleh()) naikKelas();
     });
     view.addEventListener('change', async e => {
       if (e.target.dataset.tambahMapel !== undefined && e.target.value) {
-        await API.call('simpanMapelRombel', { rombel_id: aktif, mapel_id: e.target.value, kktp: Number(S.pengaturan.kktp_default) || 75 });
+        const mapelId = e.target.value;
+        if (!await boleh()) { e.target.value = ''; return; }
+        await API.call('simpanMapelRombel', { rombel_id: aktif, mapel_id: mapelId, kktp: Number(S.pengaturan.kktp_default) || 75 });
         await segarkanBoot(); detail();
       }
-      if (e.target.closest('[data-mr]')) { const k = $('[data-ket]', view); if (k) { k.textContent = 'Ada perubahan belum disimpan'; k.className = 'small warn-t bold'; } }
+    });
+    view.addEventListener('input', e => {
+      if (!e.target.closest('[data-mr]')) return;
+      kotor = true;
+      const k = $('[data-ket]', view); if (k) { k.textContent = 'Ada perubahan belum disimpan'; k.className = 'small warn-t bold'; }
     });
     daftar(); detail();
   }
