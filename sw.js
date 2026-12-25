@@ -6,7 +6,7 @@
      (data selalu segar; cache data diatur oleh js/core.js).
    - Naikkan VERSI setiap kali merilis perubahan frontend.
    ============================================================ */
-const VERSI = 'raporkilat-v1.16.1';
+const VERSI = 'raporkilat-v1.16.2';
 const RUNTIME = 'raporkilat-font';
 const INTI = [
   './', './index.html', './manifest.json', './css/app.css',
@@ -16,7 +16,8 @@ const INTI = [
 ];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(VERSI).then(c => c.addAll(INTI)).then(() => self.skipWaiting()));
+  // cache: 'reload' = lewati cache HTTP browser (GitHub Pages menyimpan ±10 menit), agar versi baru tidak menyimpan berkas lama
+  e.waitUntil(caches.open(VERSI).then(c => c.addAll(INTI.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', e => {

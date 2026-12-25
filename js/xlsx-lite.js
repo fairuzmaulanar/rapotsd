@@ -42,14 +42,17 @@ const XLSXLite = (() => {
     if (!file) throw new Error('Pilih file terlebih dahulu.');
     if (!/\.xlsx$/i.test(file.name)) throw new Error('Format harus .xlsx (Excel). Untuk .xls/.csv, buka di Excel lalu "Simpan Sebagai" .xlsx.');
     const Z = await jszip();
-    const z = await Z.loadAsync(file);
+    let z;
+    try { z = await Z.loadAsync(file); }
+    catch (e) { throw new Error('File tidak dapat dibuka. Pastikan formatnya .xlsx asli (bukan .xls yang diganti namanya) dan tidak dilindungi sandi.'); }
     // Trusted Types: parseFromString adalah sink HTML → lewat kebijakan aplikasi (TT.xml) bila ada.
     const urai = typeof TT !== 'undefined' ? TT.xml : s => new DOMParser().parseFromString(s, 'application/xml');
     const x = async n => { const f = z.file(n); return f ? urai(await f.async('string')) : null; };
     const ss = [];
     const sst = await x('xl/sharedStrings.xml');
-    if (sst) Array.from(sst.getElementsByTagName('si')).forEach(si => ss.push(Array.from(si.getElementsByTagName('t')).map(t => t.textContent).join('')));
+    if (sst) Array.from(sst.getElementsByTagName('si')).forEach(si => ss.push(Array.from(si.getElementsByTagName('t')).filter(t => !t.parentNode || t.parentNode.nodeName !== 'rPh').map(t => t.textContent).join('')));
     const wb = await x('xl/workbook.xml'), rels = await x('xl/_rels/workbook.xml.rels');
+    if (!wb || !rels) throw new Error('File bukan workbook Excel yang valid (mungkin rusak atau dilindungi sandi).');
     const target = {};
     Array.from(rels.getElementsByTagName('Relationship')).forEach(r => { target[r.getAttribute('Id')] = r.getAttribute('Target').replace(/^\/?xl\//, ''); });
     const out = [];
@@ -58,16 +61,22 @@ const XLSXLite = (() => {
       const doc = await x('xl/' + target[rid]);
       if (!doc) continue;
       const rows = [];
+      let riLalu = -1;
       Array.from(doc.getElementsByTagName('row')).forEach(rw => {
-        const ri = Number(rw.getAttribute('r')) - 1, row = [];
+        // nomor baris/sel (atribut r) opsional di format xlsx; beberapa aplikasi tidak menuliskannya
+        const rAttr = Number(rw.getAttribute('r')), ri = rAttr > 0 ? rAttr - 1 : riLalu + 1, row = [];
+        riLalu = ri;
+        let ciLalu = -1;
         Array.from(rw.getElementsByTagName('c')).forEach(c => {
+          const ref = c.getAttribute('r'), ci = ref ? indeks(ref) : ciLalu + 1;
+          ciLalu = ci;
           const t = c.getAttribute('t'), v = c.getElementsByTagName('v')[0];
           let val = '';
           if (t === 's') val = ss[Number(v && v.textContent)] || '';
           else if (t === 'inlineStr') val = Array.from(c.getElementsByTagName('t')).map(z2 => z2.textContent).join('');
           else if (t === 'b') val = v && v.textContent === '1';
           else if (v) { const n = Number(v.textContent); val = t === 'str' || isNaN(n) ? v.textContent : n; }
-          row[indeks(c.getAttribute('r'))] = val;
+          row[ci] = val;
         });
         rows[ri] = Array.from(row, v => v === undefined ? '' : v);
       });

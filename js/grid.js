@@ -20,6 +20,7 @@ class SheetGrid {
     this.el = el; this.o = opts;
     this.r = 0; this.c = opts.cols.findIndex(c => c.edit); if (this.c < 0) this.c = 0;
     this.anchor = null; this.editing = null; this.undo = []; this.redo = [];
+    this.filter = null;
     this.render();
     this.bind();
   }
@@ -27,6 +28,15 @@ class SheetGrid {
   get rows() { return this.o.rows; }
   setRows(rows) { this.o.rows = rows; this.r = Math.min(this.r, Math.max(0, rows.length - 1)); this.render(); }
   setKunci(k) { this.o.kunci = k; this.el.querySelector('table').classList.toggle('locked', !!k); }
+  /** Saring baris yang tampil (mis. pencarian nama). fn(row) → true = tampil; null = semua. */
+  setFilter(fn) {
+    this.filter = fn || null;
+    $$('tr[data-ri]', this.tbody).forEach(tr => { tr.hidden = !this.tampak(+tr.dataset.ri); });
+    if (!this.tampak(this.r)) { const v = this.barisTampak(); if (v.length) { this.anchor = null; this.r = v[0]; } }
+    this.paint();
+  }
+  tampak(ri) { return !this.filter || !this.rows[ri] || !!this.filter(this.rows[ri]); }
+  barisTampak() { return this.rows.map((_, i) => i).filter(i => this.tampak(i)); }
 
   render() {
     const o = this.o;
@@ -41,7 +51,7 @@ class SheetGrid {
     this.paint();
   }
   rowHtml(row, ri) {
-    return html`<tr data-ri="${ri}" class="${ri === this.r ? 'row-sel' : ''}">${this.cols.map((c, ci) => this.cellHtml(row, ri, c, ci))}</tr>`;
+    return html`<tr data-ri="${ri}" class="${ri === this.r ? 'row-sel' : ''}" ${this.tampak(ri) ? '' : raw('hidden')}>${this.cols.map((c, ci) => this.cellHtml(row, ri, c, ci))}</tr>`;
   }
   cellHtml(row, ri, c, ci) {
     const v = c.val ? c.val(row) : row[c.key];
@@ -85,7 +95,15 @@ class SheetGrid {
     const pr = this.r;
     if (perluas && !this.anchor) this.anchor = { r: this.r, c: this.c };
     if (!perluas) this.anchor = null;
-    this.r = Math.max(0, Math.min(this.rows.length - 1, r));
+    r = Math.max(0, Math.min(this.rows.length - 1, r));
+    if (this.filter && !this.tampak(r)) {
+      // lompati baris yang tersembunyi oleh pencarian, searah gerakan
+      const arah = r >= pr ? 1 : -1;
+      const cari = d => { let x = r; while (x >= 0 && x < this.rows.length && !this.tampak(x)) x += d; return x >= 0 && x < this.rows.length ? x : -1; };
+      const x = cari(arah) >= 0 ? cari(arah) : cari(-arah);
+      r = x >= 0 ? x : pr;
+    }
+    this.r = r;
     this.c = Math.max(0, Math.min(this.cols.length - 1, c));
     this.paint();
     const td = this.td();
@@ -161,18 +179,20 @@ class SheetGrid {
   }
   hapusSeleksi() {
     const s = this.sel(), list = [];
-    for (let r = s.r1; r <= s.r2; r++) for (let c = s.c1; c <= s.c2; c++) if (this.cols[c].edit) list.push({ r, c, value: null });
+    for (let r = s.r1; r <= s.r2; r++) if (this.tampak(r)) for (let c = s.c1; c <= s.c2; c++) if (this.cols[c].edit) list.push({ r, c, value: null });
     this.terapkan(list);
   }
   tempel(teks) {
     const baris = teks.replace(/\r/g, '').split('\n');
     if (baris.length && baris[baris.length - 1] === '') baris.pop();
     const e = this.editCols(), mulai = e.indexOf(this.c) >= 0 ? e.indexOf(this.c) : 0;
+    // tempel ke baris yang tampak saja (urut dari baris aktif), agar tidak menimpa siswa yang tersaring
+    const target = this.barisTampak().filter(i => i >= this.r);
     const list = [];
     baris.forEach((b, i) => {
       b.split('\t').forEach((v, j) => {
-        const ci = e[mulai + j], ri = this.r + i;
-        if (ci === undefined || ri >= this.rows.length) return;
+        const ci = e[mulai + j], ri = target[i];
+        if (ci === undefined || ri === undefined) return;
         list.push({ r: ri, c: ci, value: v.trim().replace(',', '.') });
       });
     });
@@ -181,6 +201,7 @@ class SheetGrid {
   salin() {
     const s = this.sel(), out = [];
     for (let r = s.r1; r <= s.r2; r++) {
+      if (!this.tampak(r)) continue;
       const sel = [];
       for (let c = s.c1; c <= s.c2; c++) { const col = this.cols[c], v = col.val ? col.val(this.rows[r]) : this.rows[r][col.key]; sel.push(v === null || v === undefined ? '' : v); }
       out.push(sel.join('\t'));

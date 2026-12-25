@@ -354,6 +354,22 @@ route('/siswa', {
   }
 });
 
+/** Cocokkan judul kolom file dengan KOLOM_IMPOR → { nisn: 0, nis: 1, … }. Kecocokan persis didahulukan, lalu judul yang
+ *  diawali nama kolom sebagai kata utuh ("Tanggal Lahir (YYYY-MM-DD)"), jadi "NISN" tidak lagi terbaca sebagai "NIS".
+ *  Satu kolom file hanya dipakai sekali. NIPD = sebutan NIS di unduhan Dapodik. */
+const ALIAS_IMPOR = { nis: ['nipd', 'no induk', 'nomor induk', 'nomor induk siswa'], nama: ['nama peserta didik', 'nama siswa', 'nama lengkap'], jk: ['jenis kelamin'] };
+function petaKolomSiswa(head) {
+  const h = head.map(x => String(x === null || x === undefined ? '' : x).trim().toLowerCase().replace(/\s+/g, ' '));
+  const calon = KOLOM_IMPOR.map(([k, l]) => [k, [l.toLowerCase(), l.toLowerCase().split(' (')[0], k.replace(/_/g, ' '), k, ...(ALIAS_IMPOR[k] || [])]]);
+  const peta = {}, dipakai = new Set();
+  const awalan = (judul, c) => judul.startsWith(c) && !/[\p{L}\p{N}_]/u.test(judul.charAt(c.length));
+  [(judul, c) => judul === c, awalan].forEach(cocok => calon.forEach(([k, cs]) => {
+    if (peta[k] !== undefined) return;
+    const i = h.findIndex((judul, x) => judul && !dipakai.has(x) && cs.some(c => cocok(judul, c)));
+    if (i > -1) { peta[k] = i; dipakai.add(i); }
+  }));
+  return peta;
+}
 async function imporSiswa(selesai) {
   await Lazy('js/xlsx-lite.js');
   const inp = Object.assign(document.createElement('input'), { type: 'file', accept: '.xlsx' });
@@ -363,14 +379,7 @@ async function imporSiswa(selesai) {
       const sh = (await XLSXLite.baca(inp.files[0]))[0];
       const iHead = sh.rows.findIndex(r => r.some(c => /^nama$|^nama (peserta didik|siswa|lengkap)$/i.test(String(c).trim())));
       if (iHead < 0) throw new Error('Kolom "Nama" tidak ditemukan pada baris judul.');
-      const head = sh.rows[iHead].map(c => String(c).trim().toLowerCase());
-      const peta = {};
-      KOLOM_IMPOR.forEach(([k, l]) => {
-        const cands = [l.toLowerCase(), k.replace(/_/g, ' '), k];
-        const i = head.findIndex(h => cands.some(c => h === c || h.startsWith(c.split(' (')[0])));
-        if (i > -1) peta[k] = i;
-      });
-      if (peta.jk === undefined) { const i = head.findIndex(h => /jenis kelamin|^jk$/.test(h)); if (i > -1) peta.jk = i; }
+      const peta = petaKolomSiswa(sh.rows[iHead]);
       rows = sh.rows.slice(iHead + 1).filter(r => String(r[peta.nama] || '').trim()).map(r => {
         const o = {};
         Object.keys(peta).forEach(k => { o[k] = r[peta[k]] === undefined ? '' : r[peta[k]]; });

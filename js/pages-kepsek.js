@@ -17,11 +17,13 @@ route('/persetujuan', {
     $('[data-jenis]', view).onclick = e => { const b = e.target.closest('button'); if (b) { S.ctx.jenisSetuju = b.dataset.v; S.simpanCtx(); render(); } };
     const isi = $('[data-isi]', view);
     const st = r => r.status[jenis] || { status: 'draft' };
+    /** Rombel yang tampil di tabel sesuai saringan status, fase, dan pencarian. */
+    const tersaring = () => prog.rombel.filter(r => (filter === 'semua' || (filter === 'disetujui' ? ['disetujui', 'terkunci'].includes(st(r).status) : filter === 'draft' ? ['draft', 'revisi'].includes(st(r).status) : st(r).status === filter))
+      && (fase === 'semua' || r.fase === fase) && (!cari || (r.nama + ' ' + (B.user(r.wali_id).nama || '')).toLowerCase().includes(cari)));
     const gambar = () => {
       const rs = prog.rombel;
       const n = s => rs.filter(r => st(r).status === s).length;
-      const tampil = rs.filter(r => (filter === 'semua' || (filter === 'disetujui' ? ['disetujui', 'terkunci'].includes(st(r).status) : filter === 'draft' ? ['draft', 'revisi'].includes(st(r).status) : st(r).status === filter))
-        && (fase === 'semua' || r.fase === fase) && (!cari || (r.nama + ' ' + (B.user(r.wali_id).nama || '')).toLowerCase().includes(cari)));
+      const tampil = tersaring(), bisaPilih = tampil.filter(r => st(r).status === 'diajukan');
       if (!inspek || !rs.some(r => r.id === inspek)) inspek = (rs.find(r => st(r).status === 'diajukan') || rs[0] || {}).id;
       mount(isi, html`<div class="kpis mb-12">
         <div class="card kpi"><div class="k-l">Total rombel<span class="k-ic">${ic('groups', 'sm')}</span></div><div class="k-v">${rs.length}</div><div class="k-s">${rs.reduce((s, r) => s + r.jumlah, 0)} siswa · A:${rs.filter(r => r.fase === 'A').length} B:${rs.filter(r => r.fase === 'B').length} C:${rs.filter(r => r.fase === 'C').length}</div></div>
@@ -35,7 +37,7 @@ route('/persetujuan', {
           <input class="input" style="max-width:220px" placeholder="Cari rombel / wali" data-cari value="${cari}"></div>
         ${pilih.size && isKepsek ? html`<div class="card toolbar" style="background:var(--primary-50)"><b>${pilih.size} rombel dipilih</b><span class="grow"></span>
           <button class="btn sm ok" data-setujui-pilih>${ic('verified', 'sm')}Setujui terpilih</button><button class="btn sm ghost" data-batal-pilih>Batal</button></div>` : ''}
-        <div class="card"><div class="tbl-wrap"><table class="tbl kartu-hp"><thead><tr>${isKepsek ? html`<th class="c"><input type="checkbox" data-semua aria-label="Pilih semua yang diajukan"></th>` : ''}<th>Rombel</th><th>Wali kelas</th><th style="min-width:150px">Kelengkapan</th><th class="c">Rata NA</th><th>Status</th><th></th></tr></thead>
+        <div class="card"><div class="tbl-wrap"><table class="tbl kartu-hp"><thead><tr>${isKepsek ? html`<th class="c"><input type="checkbox" data-semua aria-label="Pilih semua yang diajukan di daftar ini" ${bisaPilih.length ? '' : raw('disabled')} ${bisaPilih.length && bisaPilih.every(r => pilih.has(r.id)) ? raw('checked') : ''}></th>` : ''}<th>Rombel</th><th>Wali kelas</th><th style="min-width:150px">Kelengkapan</th><th class="c">Rata NA</th><th>Status</th><th></th></tr></thead>
           <tbody>${tampil.map(r => { const s = st(r); return html`<tr class="${r.id === inspek ? 'sel' : ''}" data-rid="${r.id}" style="cursor:pointer">
             ${isKepsek ? html`<td class="c"><input type="checkbox" data-pilih="${r.id}" ${pilih.has(r.id) ? raw('checked') : ''} ${s.status !== 'diajukan' ? raw('disabled') : ''}></td>` : ''}
             <td><b>Kelas ${r.nama}</b> <span class="badge">Fase ${r.fase}</span><div class="xs muted">${r.jumlah} siswa</div></td>
@@ -135,7 +137,7 @@ route('/persetujuan', {
     });
     isi.addEventListener('change', e => {
       if (e.target.dataset.pilih) { e.target.checked ? pilih.add(e.target.dataset.pilih) : pilih.delete(e.target.dataset.pilih); gambar(); }
-      if (e.target.dataset.semua !== undefined) { prog.rombel.filter(r => st(r).status === 'diajukan').forEach(r => e.target.checked ? pilih.add(r.id) : pilih.delete(r.id)); gambar(); }
+      if (e.target.dataset.semua !== undefined) { tersaring().filter(r => st(r).status === 'diajukan').forEach(r => e.target.checked ? pilih.add(r.id) : pilih.delete(r.id)); gambar(); }
       if (e.target.dataset.fase !== undefined) { fase = e.target.value; gambar(); }
     });
     isi.addEventListener('input', debounce(e => { if (e.target.dataset.cari !== undefined) { cari = e.target.value.toLowerCase().trim(); gambar(); const c = $('[data-cari]', view); c.focus(); c.setSelectionRange(c.value.length, c.value.length); } }, 250));

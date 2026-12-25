@@ -40,7 +40,7 @@ route('/kelas', {
       wd.data[aid] = wd.data[aid] || {};
       wd.data[aid][field] = value;
       API.cacheSet('waliData', arg, wd);
-      Simpan.tambah(kunciQ, 'simpanWali', arg, [[aid + '|' + field, { anggota_id: aid, field, value }]], { onError: () => { API.invalidate('waliData'); render(); } });
+      Simpan.tambah(kunciQ, 'simpanWali', arg, [[aid + '|' + field, { anggota_id: aid, field, value }]], { onError: () => { API.invalidate('waliData'); gambarUlang(); } });
     };
     const ekskulTeks = list => (list || []).map(e => (S.boot.ekskul.find(x => x.id === e.id) || {}).nama + (e.predikat ? ' (' + e.predikat + ')' : '')).join(', ');
     const gambar = () => {
@@ -64,14 +64,26 @@ route('/kelas', {
           ${!wd.anggota.length ? kosong('person_off', 'Rombel belum punya siswa', 'Operator menambahkan siswa di menu Rombel & Pengampu.') : ''}</div>`);
     };
     const isi = $('[data-isi]', view);
-    isi.addEventListener('input', debounce(e => {
-      const f = e.target.dataset.f; if (!f || f === 'naik') return;
-      const aid = e.target.closest('[data-aid]').dataset.aid;
-      let v = e.target.value;
-      if (f !== 'catatan') { v = v === '' ? '' : Number(v); if (v !== '' && (isNaN(v) || v < 0 || v > 200)) { e.target.classList.add('err'); return; } e.target.classList.remove('err'); }
+    // v1.16.2: satu penunda per kolom isian. Dulu satu penunda untuk semua, sehingga mengisi Sakit → Izin → Alpa
+    // dengan cepat hanya menyimpan yang terakhir. Pindah kolom (change) langsung menyimpan.
+    const tunda = new Map();
+    const simpanIsian = el => {
+      clearTimeout(tunda.get(el)); tunda.delete(el);
+      const f = el.dataset.f, aid = el.closest('[data-aid]').dataset.aid;
+      let v = el.value;
+      if (f !== 'catatan') { v = v === '' ? '' : Number(v); if (v !== '' && (isNaN(v) || v < 0 || v > 200)) { el.classList.add('err'); return; } el.classList.remove('err'); }
       kirim(aid, f, v);
-    }, 400));
-    isi.addEventListener('change', e => { if (e.target.dataset.f === 'naik') kirim(e.target.closest('[data-aid]').dataset.aid, 'naik', e.target.value); });
+    };
+    isi.addEventListener('input', e => {
+      const el = e.target;
+      if (!el.dataset.f || el.dataset.f === 'naik') return;
+      clearTimeout(tunda.get(el));
+      tunda.set(el, setTimeout(() => simpanIsian(el), 400));
+    });
+    isi.addEventListener('change', e => {
+      if (e.target.dataset.f === 'naik') kirim(e.target.closest('[data-aid]').dataset.aid, 'naik', e.target.value);
+      else if (tunda.has(e.target)) simpanIsian(e.target);
+    });
     isi.addEventListener('click', async e => {
       const b = e.target.closest('button'); if (!b) return;
       const tr = b.closest('[data-aid]'), aid = tr && tr.dataset.aid;
@@ -111,6 +123,7 @@ route('/kelas', {
     });
     await API.swr('waliData', arg, d => {
       if (!p.alive()) return;
+      [...tunda.keys()].forEach(simpanIsian);   // ketikan yang belum masuk antrean jangan tertimpa data segar
       wd = d;
       Simpan.pending(kunciQ).forEach(c => { wd.data[c.anggota_id] = wd.data[c.anggota_id] || {}; wd.data[c.anggota_id][c.field] = c.value; });
       gambar();
@@ -141,7 +154,7 @@ route('/kokurikuler', {
       if (d === '_catatan') { if (v) keg.catatan[a] = v; else delete keg.catatan[a]; }
       else { keg.nilai[a] = keg.nilai[a] || {}; if (v) keg.nilai[a][d] = v; else delete keg.nilai[a][d]; }
       API.cacheSet('kokurikuler', arg, kd);
-      Simpan.tambah('koku|' + keg.id, 'simpanNilaiKoku', { kegiatan_id: keg.id }, [[a + '|' + d, { a, d, v }]], { onError: () => { API.invalidate('kokurikuler'); render(); } });
+      Simpan.tambah('koku|' + keg.id, 'simpanNilaiKoku', { kegiatan_id: keg.id }, [[a + '|' + d, { a, d, v }]], { onError: () => { API.invalidate('kokurikuler'); gambarUlang(); } });
     };
     const formKegiatan = async keg => {
       const v = await modal({ judul: keg ? 'Ubah kegiatan' : 'Kegiatan kokurikuler baru', lebar: 'wide', isi: html`<div class="col gap-12">
