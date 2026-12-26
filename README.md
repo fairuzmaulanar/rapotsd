@@ -11,6 +11,7 @@ alur ajukan → setujui → kunci, cetak rapor A4/F4 dengan QR verifikasi, porta
 - **Komunikasi WhatsApp & CRM** (v1.14.0): menu **Pesan & Blast WA** dan **Kontak** untuk operator, kepala sekolah, dan guru (sesuai hak masing-masing). Pesan masuk antrean dan dikirim bertahap lewat Fonnte (batch 10/20/50, jeda acak), notifikasi otomatis per kejadian, cek nomor WA, tag, opt-out, catatan interaksi.
 - **Superadmin** (v1.14.0): akun di atas operator dengan halaman masuk sendiri (`#/masuk-superadmin`). Mengelola akun operator, token Fonnte (disimpan di Script Properties, tampil tersamar), saklar & templat notifikasi, siapa yang boleh blast, dan pemicu antrean.
 - **Kokurikuler lengkap** (v1.15.0): menu **Data Kokurikuler** untuk operator berisi **Daftar Tema** (7 contoh tema siap pakai, bisa ditambah/diubah, per fase A/B/C), **kegiatan lintas kelas** dalam satu fase, dan **kelompok** dengan guru **koordinator** yang menilai anggotanya lewat menu **Kokurikuler Kelompok**. Wali kelas tetap bisa membuat kegiatan per kelas (menu **Kokurikuler Kelas**) dan menulis catatan untuk siswanya. Rapor menampilkan tabel kokurikuler berisi nama kegiatan, tema, dimensi profil lulusan, dan deskripsi capaian. Data lama otomatis ditautkan saat `setupAppEnvironment()` dijalankan.
+- **Lupa sandi & halaman masuk lebih ringan** (v1.17.0): guru yang lupa sandi mengirim permintaan dari halaman masuk, dan operator meresetnya di menu **Pengguna & Peran**. Font ikon hanya memuat ikon yang dipakai (±1,1 MB menjadi ±50 KB). Di HP, tombol **Mode Demo** dan **Pasang aplikasi** tidak lagi menutupi kartu masuk.
 - **Peringatan belum disimpan** (v1.16.3): halaman **Rombel & Pengampu** dan **Tampilan Rapor** bertanya dulu sebelum perubahan yang belum disimpan dibuang, dan menyebut bagian mana yang belum disimpan.
 - **Perbaikan data** (v1.16.2): absensi yang diketik cepat tersimpan semua; antrean simpan terikat pada pemiliknya (tidak terkirim dengan akun lain di komputer bersama) dan selalu mengirim nilai terakhir; impor nilai tidak menghapus nilai bila sel di file kosong; impor siswa tidak lagi mengisi NIS dengan NISN; TP yang belum disimpan ditanyakan dulu sebelum pindah halaman; hasil pencarian di grid nilai tetap tersaring saat mengisi.
 - **Halaman depan & masuk baru** (v1.16.1): latar gedung sekolah (ilustrasi bawaan atau foto sekolah sendiri), kartu kaca, tab Guru & Staf / Orang Tua, dan panel **Mode Demo** di samping.
@@ -56,7 +57,7 @@ uji/                uji otomatis: emulator Apps Script, uji backend, uji tampila
 ## Memperbarui
 Setelah mengubah file di `js/` (kecuali `config.js`), gabungkan ulang dulu (perlu Node.js):
 ```bash
-node build.js          # js/app.min.js + salin rumus ke backend/Hitung.gs
+node build.js          # js/app.min.js + salin rumus ke backend/Hitung.gs + daftar ikon di index.html
 node uji/semua.js      # (disarankan) uji backend; tambahkan --ui untuk uji tampilan
 git add .
 git commit -m "Pembaruan"

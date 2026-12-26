@@ -215,9 +215,18 @@ route('/pengguna', {
     const saAda = !!(S.boot.superadmin && S.boot.superadmin.ada);
     const bisaKelola = u => S.peran('superadmin') || (!u.peran.includes('superadmin') && (!saAda || !u.peran.includes('operator') || u.id === S.user.id));
     const pilihanPeran = [['guru', 'Guru'], ['kepsek', 'Kepala sekolah'], ['operator', 'Operator'], ...(S.peran('superadmin') ? [['superadmin', 'Superadmin']] : [])];
+    /* v1.17.0: permintaan dari "Lupa kata sandi?" di halaman masuk */
+    const kartuMinta = () => {
+      const minta = (S.boot.mintaReset || []).map(m => Object.assign({ waktu: m.waktu }, S.boot.pengguna.find(u => u.id === m.id))).filter(m => m.id);
+      return minta.length ? html`<div class="card mb-12" data-minta><div class="card-h"><div><h3>${ic('lock_reset')}Permintaan reset sandi (${minta.length})</h3>
+        <div class="xs muted">Pastikan permintaan memang dari orangnya, misalnya lewat telepon atau bertemu langsung, sebelum memberi sandi baru.</div></div></div>
+        <div class="pad col gap-8">${minta.map(u => html`<div class="row wrap gap-8 between"><div><b>${u.nama}</b><div class="xs muted">${u.email} · diminta ${jamID(u.waktu)}</div></div>
+          <div class="row gap-8"><button class="btn sm primary" data-reset="${u.id}">${ic('lock_reset', 'sm')}Reset sandi</button><button class="btn sm ghost" data-abaikan="${u.id}">Abaikan</button></div></div>`)}</div></div>` : '';
+    };
+    const segar = () => segarkanBoot().then(() => { if (p.alive()) gambar(); });
     const gambar = () => {
       const rb = B.rombelTA();
-      mount($('[data-isi]', view), html`<div class="card"><div class="tbl-wrap"><table class="tbl kartu-hp"><thead><tr><th>Nama</th><th>Email</th><th>NIP</th><th>Peran</th><th>Tugas</th><th>Status</th><th></th></tr></thead>
+      mount($('[data-isi]', view), html`${kartuMinta()}<div class="card"><div class="tbl-wrap"><table class="tbl kartu-hp"><thead><tr><th>Nama</th><th>Email</th><th>NIP</th><th>Peran</th><th>Tugas</th><th>Status</th><th></th></tr></thead>
         <tbody>${sortBy(S.boot.pengguna, u => u.nama).map(u => { const wali = rb.filter(r => r.wali_id === u.id).map(r => r.nama); const mp = S.boot.mapelRombel.filter(m => m.guru_id === u.id).length;
           return html`<tr><td><b>${u.nama}</b></td><td class="small">${u.email}</td><td class="small mono">${u.nip || '–'}</td>
           <td>${u.peran.map(x => html`<span class="badge ${x === 'operator' || x === 'superadmin' ? 'dark' : x === 'kepsek' ? 'pri' : ''}">${{ operator: 'Operator', guru: 'Guru', kepsek: 'Kepala sekolah', superadmin: 'Superadmin' }[x] || x}</span> `)}</td>
@@ -230,7 +239,15 @@ route('/pengguna', {
       ${saAda && !S.peran('superadmin') ? html`<div class="alert mb-12">${ic('shield_person')}<div>Akun dan peran <b>operator</b> dikelola oleh <b>superadmin</b> sekolah. Anda tetap bisa menambah dan mengubah akun guru & kepala sekolah.</div></div>` : ''}
       ${S.peran('superadmin') ? html`<div class="alert mb-12">${ic('shield_person')}<div>Sebagai superadmin, hanya Anda yang bisa menambah/mencabut peran <b>operator</b> dan <b>superadmin</b>. Superadmin masuk lewat halaman <b>Masuk Superadmin</b>.</div></div>` : ''}<div data-isi></div>`);
     gambar();
+    segar().catch(() => {});   // permintaan reset yang baru masuk
     view.addEventListener('click', async e => {
+      const ab = e.target.closest('[data-abaikan]');
+      if (ab) {
+        const u = S.boot.pengguna.find(x => x.id === ab.dataset.abaikan);
+        if (!await konfirmasi('Abaikan permintaan?', 'Sandi ' + u.nama + ' tidak berubah dan permintaannya dihapus dari daftar.', 'Abaikan')) return;
+        try { await API.call('abaikanMintaReset', { id: u.id }); await segar(); toast('Permintaan dihapus.', 'ok'); } catch (ex) { toast(ex.message, 'err'); }
+        return;
+      }
       const ed = e.target.closest('[data-edit],[data-baru]');
       if (ed) {
         const u = S.boot.pengguna.find(x => x.id === ed.dataset.edit) || { peran: ['guru'], aktif: true };
@@ -251,7 +268,7 @@ route('/pengguna', {
       if (rs) {
         const u = S.boot.pengguna.find(x => x.id === rs.dataset.reset);
         if (!await konfirmasi('Reset kata sandi?', 'Sandi baru dibuat untuk ' + u.nama + ' dan sesi lamanya berakhir.', 'Reset')) return;
-        try { const r = await API.call('resetSandiPengguna', { id: u.id }); tampilSandi('Sandi baru', r.email, r.sandiBaru); } catch (ex) { toast(ex.message, 'err'); }
+        try { const r = await API.call('resetSandiPengguna', { id: u.id }); tampilSandi('Sandi baru', r.email, r.sandiBaru); if ((S.boot.mintaReset || []).some(m => m.id === u.id)) await segar(); } catch (ex) { toast(ex.message, 'err'); }
       }
     });
   }

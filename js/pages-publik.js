@@ -107,6 +107,24 @@ async function masukDemo(k, btn) {
   finally { btn.classList.remove('busy'); $$('[data-demo]').forEach(b => { b.disabled = false; }); }
 }
 
+/** v1.17.0: lupa sandi → permintaan masuk ke menu Pengguna & Peran operator. Jawaban server sama untuk email yang tidak terdaftar. */
+async function mintaReset(email) {
+  const r = await modal({ judul: 'Lupa kata sandi',
+    isi: html`<p class="mb-12">Permintaan dikirim ke operator sekolah. Operator akan membuat sandi baru dan memberikannya langsung kepada Anda.</p>
+      <div class="field"><label for="mr-email">Email akun Anda</label><input class="input" id="mr-email" name="email" type="email" required maxlength="254" autocomplete="username"
+        spellcheck="false" autocapitalize="none" enterkeyhint="send" placeholder="nama@sekolah.sch.id" value="${email}"></div>`,
+    onBuka: d => { $('#mr-email', d).onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('.modal-f [data-i="1"]', d).click(); } }; },
+    aksi: [{ label: 'Batal', kelas: 'ghost', nilai: null }, { label: 'Kirim permintaan', kelas: 'primary', onClick: async d => {
+      const el = $('#mr-email', d);
+      el.setAttribute('aria-invalid', String(!el.checkValidity()));
+      if (!el.checkValidity()) { el.focus(); throw new Error('Isi email akun Anda, mis. nama@sekolah.sch.id.'); }
+      try { return await API.call('mintaReset', { email: el.value.trim() }); }
+      catch (ex) { throw ex.code === 'AKSI' ? new Error('Server sekolah belum mendukung permintaan ini. Hubungi operator sekolah secara langsung.') : ex; }
+    } }] });
+  if (r) await modal({ judul: 'Permintaan terkirim', isi: html`<p>Bila email itu terdaftar, operator sekolah akan melihat permintaan Anda di aplikasi. Agar lebih cepat, beri tahu operator secara langsung.</p>`,
+    aksi: [{ label: 'Mengerti', kelas: 'primary', nilai: true }] });
+}
+
 function navPublik() {
   // P2.4 + P2.5: tombol Orang Tua berlabel di HP; tombol Fitur/Alur dihapus (bagiannya pindah ke Panduan)
   return html`<nav class="pub-nav"><div class="in">
@@ -220,7 +238,7 @@ route('/masuk', {
         <label class="check gl-cek"><input type="checkbox" data-bersama ${LS.get('rk:perangkat-bersama') ? raw('checked') : ''}><span>Ini komputer bersama (lab, ruang guru)<small>Keluar otomatis setelah 30 menit tidak dipakai atau saat browser ditutup.</small></span></label>
         <div class="errmsg gl-err small" data-err id="err-masuk"></div>
         <button class="gl-btn hijau lg gl-kirim" type="submit">${ic('login', 'sm')}Masuk</button>
-        <div class="gl-bantu"><span>Lupa kata sandi? Operator sekolah dapat meresetnya.</span>
+        <div class="gl-bantu"><button class="gl-lupa" type="button" data-lupa>Lupa kata sandi?</button>
           <span data-sk-wa="Halo operator {sekolah}, saya lupa kata sandi Rapor Digital. Nama saya: " data-label="Minta reset sandi via WhatsApp" data-tanpa=""></span>
           <span>Pengelola sistem? <a href="#/masuk-superadmin">Masuk Superadmin</a></span></div>
         <p class="gl-catatan"><span data-sk-ta></span><span><a href="#/privasi">Privasi</a></span></p>
@@ -230,6 +248,7 @@ route('/masuk', {
     const f = $('[data-f]', view);
     ikatLihatSandi($('[data-lihat]', view), $('#pw', view));
     const em = $('#em', view), pw = $('#pw', view);
+    $('[data-lupa]', view).onclick = () => mintaReset(em.value.trim());
     f.addEventListener('input', e => { if (e.target.getAttribute('aria-invalid') === 'true') galatForm(f, ''); });
     f.onsubmit = async e => {
       e.preventDefault();

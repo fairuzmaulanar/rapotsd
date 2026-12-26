@@ -135,6 +135,7 @@ function apiBoot_(d, user) {
     kokuSaya: aktif ? kelompokKoku_(function (g) { return g.periode_id === aktif.id && g.koordinator_id === user.u; }).length : 0,   // v1.15.0: koordinator kelompok
     ekskul: bacaTabel_('Ekskul').map(function (x) { var o = copy_(x); o.wajib = bool_(x.wajib); return o; }),
     pengguna: pengguna,
+    mintaReset: daftarMintaReset_(user),   // v1.17.0: hanya operator/superadmin
     fonnte: punya_(user, 'operator') ? !!prop_('FONNTE_TOKEN') : undefined,
     superadmin: punya_(user, 'superadmin') ? { ada: true } : (punya_(user, 'operator') ? { ada: adaSuperadmin_() } : undefined),   // v1.14.0
     pesan: aksesPesan_(user),   // v1.14.0: menu Pesan & Kontak yang boleh dipakai peran ini   // hanya status ada/tidak, token tidak pernah dikirim
@@ -331,6 +332,47 @@ function cekKelolaAkun_(user, lama, peranBaru, d) {
     }
   }
 }
+
+/* ---------- v1.17.0: lupa sandi → permintaan reset untuk operator ----------
+ * Pengguna mengetik emailnya di halaman masuk; permintaan disimpan di Script Properties (MINTA_RESET_<id pengguna>), paling
+ * banyak satu per akun. Sandi tidak berubah sampai operator menekan "Reset sandi". Hilang saat sandi direset, permintaan
+ * diabaikan, atau pemiliknya berhasil masuk. */
+var MINTA_RESET_MAKS = 30;   // permintaan per jam untuk seluruh sekolah (aksi ini terbuka tanpa masuk)
+
+function apiMintaReset_(d) {
+  var email = str_(d.email).toLowerCase();
+  if (email.length > 254 || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw Gagal('Format email tidak valid.', 'VALIDASI');
+  var c = CacheService.getScriptCache(), jam = 'mr_' + Math.floor(Date.now() / 3600e3), n = Number(c.get(jam) || 0) + 1;
+  if (n > MINTA_RESET_MAKS) throw Gagal('Terlalu banyak permintaan reset sandi. Coba lagi satu jam lagi atau hubungi operator sekolah.', 'BATAS');
+  c.put(jam, String(n), 3700);
+  var u = bacaTabel_('Pengguna').filter(function (r) { return String(r.email).toLowerCase() === email; })[0];
+  // superadmin mereset sandinya sendiri lewat resetSandiSuperadmin() di editor
+  var kena = u && bool_(u.aktif) && peranList_(u.peran).indexOf('superadmin') < 0;
+  // jawaban dan kerja server sama untuk email yang tidak terdaftar → halaman ini tidak bisa dipakai menebak akun
+  var kunci = 'MINTA_RESET_' + (kena ? u.id : 'LAIN');
+  setProp_(kunci, (kena && prop_(kunci)) || nowIso_());
+  return { diterima: true };
+}
+function hapusMintaReset_(id) { if (prop_('MINTA_RESET_' + id)) delProp_('MINTA_RESET_' + id); }
+
+/** Permintaan yang boleh ditangani pengguna ini (akun operator lain hanya oleh superadmin, sama dengan cekKelolaAkun_). */
+function daftarMintaReset_(user) {
+  if (!punya_(user, 'operator')) return undefined;
+  var batasiOp = !punya_(user, 'superadmin') && adaSuperadmin_();
+  return bacaTabel_('Pengguna').filter(function (u) {
+    return prop_('MINTA_RESET_' + u.id) && bool_(u.aktif) && !(batasiOp && u.id !== user.u && peranList_(u.peran).indexOf('operator') > -1);
+  }).map(function (u) { return { id: u.id, waktu: prop_('MINTA_RESET_' + u.id) }; })
+    .sort(function (a, b) { return a.waktu < b.waktu ? -1 : 1; });
+}
+function apiAbaikanMintaReset_(d, user) {
+  var u = cariId_('Pengguna', d.id);
+  if (!u) throw Gagal('Pengguna tidak ditemukan.', 'DATA');
+  cekKelolaAkun_(user, u, peranList_(u.peran), {});
+  hapusMintaReset_(u.id);
+  audit_(user, 'ABAIKAN_MINTA_RESET', 'Pengguna', u.id);
+  return { id: u.id };
+}
+
 function apiSimpanPengguna_(d, user) {
   wajib_(d, ['email', 'nama']);
   var email = str_(d.email).toLowerCase();
@@ -352,6 +394,7 @@ function apiSimpanPengguna_(d, user) {
   if (d.password) {
     if (String(d.password).length < 8) throw Gagal('Kata sandi minimal 8 karakter.', 'VALIDASI');
     setSandi_(id, String(d.password));
+    hapusMintaReset_(id);
     setProp_('GANTI_' + id, '1'); // sandi dibuat operator → pemilik wajib mengganti saat masuk
   } else if (!adaSandi_(id)) {
     sandiBaru = sandiAcak_(10);
@@ -371,6 +414,7 @@ function apiResetSandiPengguna_(d, user) {
   setSandi_(u.id, s);
   setProp_('GANTI_' + u.id, '1');
   revokeAll_(u.id);
+  hapusMintaReset_(u.id);
   audit_(user, 'RESET_SANDI', 'Pengguna', u.id);
   return { email: u.email, sandiBaru: s };
 }

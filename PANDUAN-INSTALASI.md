@@ -402,3 +402,19 @@ Menu baru untuk operator: **Administrasi → Tampilan Rapor**, berisi tiga tab d
   *Nomor halaman pertama* (bawaan 1) dipakai di PDF bila rapor dijilid di buku rapor: diisi 5, halaman tercetak "Hal. 5", "Hal. 6".
 - **Jenis ekstrakurikuler**: di *Mapel & Ekskul*, tiap ekskul punya jenis (Pramuka, Olahraga, Beladiri, Seni Musik/Tari/Rupa/Peran,
   Keagamaan, Sains & Teknologi, Bahasa & Literasi, Lainnya). Jenis ikut ke data rapor dan lembar *Ekstrakurikuler* di ekspor e-Rapor.
+
+---
+
+## BAGIAN O — Lupa kata sandi (versi 1.17.0)
+
+Fitur ini memerlukan kode server terbaru: ganti isi kode di editor Apps Script, lalu
+**Terapkan → Kelola deployment → Edit → Versi baru → Terapkan**. `setupAppEnvironment` tidak perlu dijalankan lagi.
+Selama server belum diperbarui, tombolnya tetap tampil tetapi pengguna diminta menghubungi operator secara langsung.
+
+1. Guru menekan **Lupa kata sandi?** di halaman masuk, mengetik email akunnya, lalu **Kirim permintaan**.
+2. Operator melihat pemberitahuan di **Ringkasan & Progres** dan angka di menu **Pengguna & Peran**.
+3. Operator memastikan permintaan memang dari orangnya, lalu menekan **Reset sandi** dan memberikan sandi baru. Tombol **Abaikan** menghapus permintaan tanpa mengubah sandi.
+
+- Sandi tidak berubah sebelum operator meresetnya. Permintaan juga hilang sendiri bila pemiliknya berhasil masuk.
+- Halaman masuk memberi jawaban yang sama untuk email yang tidak terdaftar, dan seluruh sekolah dibatasi 30 permintaan per jam.
+- Permintaan dari akun operator hanya terlihat oleh superadmin bila sekolah sudah punya superadmin. Superadmin yang lupa sandi menjalankan `resetSandiSuperadmin` di editor Apps Script.
