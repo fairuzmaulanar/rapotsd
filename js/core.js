@@ -5,7 +5,7 @@
    ============================================================ */
 'use strict';
 
-const APP_VERSI = '1.16.3';
+const APP_VERSI = '1.17.0';
 
 /* ---------- Utilitas DOM & HTML aman ---------- */
 const $ = (s, el = document) => el.querySelector(s);
@@ -633,6 +633,7 @@ function modal({ judul, isi, aksi = [], lebar = '', onBuka, tutupLuar, fokusAman
       const a = aksi[+b.dataset.i];
       if (a.onClick) {
         b.classList.add('busy');
+        dlg._antre = null;   // pesan dari percobaan sebelumnya tidak ikut terbawa setelah berhasil
         try { const v = await a.onClick(dlg); if (v !== false) tutup(v === undefined ? a.nilai : v); }
         catch (err) { toast(err.message, 'err'); }
         finally { b.classList.remove('busy'); }
@@ -855,7 +856,7 @@ function hanyaPantau() { return !!S.user && S.peran('kepsek') && !S.peran('guru'
 const Shell = (() => {
   let ada = false, lepasSimpan = null;
   function menuDef() {
-    const m = [];
+    const m = [], nReset = ((S.boot && S.boot.mintaReset) || []).length;   // v1.17.0: permintaan reset sandi
     m.push({ grp: 'Utama', items: [['/beranda', 'dashboard', 'Ringkasan & Progres']] });
     const punyaMr = S.boot && B.mrSaya().length;
     // P3.6: kepala sekolah (tanpa tugas mengajar) cukup memantau — menu baca saja, tanpa menu input
@@ -877,7 +878,7 @@ const Shell = (() => {
         ...(S.peran('operator') ? [] : [['/buku-induk', 'import_contacts', 'Buku Induk']])] });
     }
     if (S.peran('operator')) m.push({ grp: 'Administrasi', items: [
-      ['/sekolah', 'apartment', 'Profil, Periode & Predikat'], ['/pengguna', 'badge', 'Pengguna & Peran'],
+      ['/sekolah', 'apartment', 'Profil, Periode & Predikat'], ['/pengguna', 'badge', 'Pengguna & Peran', nReset],
       ['/siswa', 'school', 'Data Siswa'], ['/buku-induk', 'import_contacts', 'Buku Induk'], ['/rombel', 'meeting_room', 'Rombel & Pengampu'],
       ['/mapel', 'menu_book', 'Mapel & Ekskul'], ['/tampilan-rapor', 'print', 'Tampilan Rapor'], ['/kunci', 'lock_clock', 'Status & Kunci Rapor'],
       ['/migrasi', 'move_up', 'Migrasi dari Excel/Sheets']] });
@@ -888,7 +889,7 @@ const Shell = (() => {
       ...(ps.blast ? [['/pesan', 'campaign', 'Pesan & Blast WA']] : []),
       ['/kontak', 'contacts', ps.crmSemua ? 'Kontak & CRM' : 'Kontak Orang Tua']] });
     if (S.peran('superadmin')) m.splice(1, 0, { grp: 'Superadmin', items: [
-      ['/superadmin', 'admin_panel_settings', 'Pengaturan Global & WA'], ['/pengguna', 'manage_accounts', 'Akun Operator & Pengguna']] });
+      ['/superadmin', 'admin_panel_settings', 'Pengaturan Global & WA'], ['/pengguna', 'manage_accounts', 'Akun Operator & Pengguna', nReset]] });
     return m;
   }
   /** P3.9: 4 menu tersering per peran untuk navigasi bawah di HP (+ tombol "Menu" untuk sisanya). */

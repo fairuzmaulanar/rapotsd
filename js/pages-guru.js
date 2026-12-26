@@ -133,7 +133,9 @@ function isiBeranda(d) {
     [totalSiswa > 0, 'Impor data siswa ke rombel', '#/siswa'],
     [d.rombel.length > 0 && d.rombel.every(r => r.wali_id), 'Buat rombel & tetapkan wali kelas', '#/rombel'],
     [d.mr.length > 0 && d.mr.every(m => m.guru_id), 'Tetapkan guru pengampu tiap mapel', '#/rombel']] : [];
+  const nReset = (S.boot.mintaReset || []).length;   // v1.17.0
   return html`
+    ${nReset ? html`<div class="alert warn mb-12">${ic('lock_reset')}<div class="grow"><b>${nReset} permintaan reset sandi</b> menunggu di menu Pengguna & Peran.</div><a class="btn sm" href="#/pengguna">Buka</a></div>` : ''}
     ${ceklist.length && ceklist.some(c => !c[0]) ? html`<div class="card pad mb-12"><h3 class="row">${ic('rocket_launch')}Langkah persiapan</h3>
       <div class="col mt-12">${ceklist.map(c => html`<a class="row" href="${c[2]}">${ic(c[0] ? 'check_circle' : 'radio_button_unchecked', c[0] ? 'ok-t' : 'muted')}<span class="${c[0] ? 'muted' : 'bold'}">${c[1]}</span></a>`)}</div></div>` : ''}
     ${admin ? html`<div class="kpis mb-12">

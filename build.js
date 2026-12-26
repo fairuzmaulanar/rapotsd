@@ -1,11 +1,12 @@
 /* ============================================================
    build.js — menggabungkan & memperkecil JavaScript aplikasi
    menjadi SATU file: js/app.min.js  (config.js tetap terpisah),
-   dan (v1.10.0) menyalin rumus js/hitung-inti.js ke backend/Hitung.gs.
+   (v1.10.0) menyalin rumus js/hitung-inti.js ke backend/Hitung.gs,
+   dan (v1.17.0) menulis daftar ikon yang dipakai ke index.html.
 
    Jalankan dari folder ini setiap kali mengubah file di js/:
-       node build.js          → tulis js/app.min.js dan backend/Hitung.gs
-       node build.js --cek    → hanya memeriksa keduanya sudah mutakhir (dipakai GitHub Actions)
+       node build.js          → tulis js/app.min.js, backend/Hitung.gs, dan daftar ikon di index.html
+       node build.js --cek    → hanya memeriksa ketiganya sudah mutakhir (dipakai GitHub Actions)
    Perlu Node.js (nodejs.org, versi LTS). esbuild diunduh otomatis
    oleh npx pada pemakaian pertama (butuh internet).
    ============================================================ */
@@ -35,7 +36,36 @@ if (fs.existsSync(gsPath)) {
   } else console.log('✔ backend/Hitung.gs sudah sama dengan js/hitung-inti.js');
 }
 
-/* 2. Gabung & perkecil */
+/* 2. Ikon: font Material Symbols lengkap ±1,1 MB, jadi Google hanya diminta mengirim ikon yang dipakai (±50 KB).
+   Terbaca otomatis: ic('nama'), kosong('nama'), menu ['/alamat', 'nama', …], ikon: 'nama', dan <span class="ic"> di index.html.
+   Ikon yang ditulis dengan cara lain didaftarkan di IKON_LAIN. Ikon yang terlewat ketahuan di uji/ui117.js. */
+const IKON_LAIN = ['auto_awesome', 'folder_shared', 'qr_code_2', 'schedule', 'support_agent', 'translate', 'visibility_off', 'workspace_premium'];
+function daftarIkon() {
+  const nama = new Set(IKON_LAIN);
+  URUTAN.forEach(f => {
+    const s = fs.readFileSync(path.join(DIR, 'js', f + '.js'), 'utf8');
+    for (const m of s.matchAll(/\b(?:ic|kosong)\(/g)) {
+      let i = m.index + m[0].length, dalam = 0;   // hanya argumen pertama, termasuk pilihan a ? 'x' : 'y'
+      const awal = i;
+      for (; i < s.length; i++) { const c = s[i]; if ('([{'.includes(c)) dalam++; else if (')]}'.includes(c)) { if (!dalam) break; dalam--; } else if (c === ',' && !dalam) break; }
+      for (const n of s.slice(awal, i).matchAll(/'([a-z][a-z0-9_]+)'/g)) nama.add(n[1]);
+    }
+    for (const m of s.matchAll(/\['\/[a-z-]+', '([a-z][a-z0-9_]+)'/g)) nama.add(m[1]);
+    for (const m of s.matchAll(/\bikon: '([a-z][a-z0-9_]+)'/g)) nama.add(m[1]);
+  });
+  for (const m of fs.readFileSync(path.join(DIR, 'index.html'), 'utf8').matchAll(/<span class="ic[^"]*"[^>]*>([a-z0-9_]+)<\/span>/g)) nama.add(m[1]);
+  return [...nama].sort();
+}
+const htmlPath = path.join(DIR, 'index.html'), html = fs.readFileSync(htmlPath, 'utf8');
+const POLA_IKON = /(family=Material\+Symbols\+Outlined:[^"&]+)(?:&icon_names=[^"&]*)?(&display=block)/;
+if (!POLA_IKON.test(html)) throw new Error('Tautan font Material Symbols di index.html tidak ditemukan.');
+const ikon = daftarIkon(), htmlBaru = html.replace(POLA_IKON, (_, a, b) => a + '&icon_names=' + ikon.join(',') + b);
+if (htmlBaru !== html) {
+  if (CEK) { console.error('✗ Daftar ikon di index.html belum mutakhir. Jalankan: node build.js'); gagal = true; }
+  else { fs.writeFileSync(htmlPath, htmlBaru); console.log('✔ Daftar ikon di index.html diperbarui: ' + ikon.length + ' ikon'); }
+} else console.log('✔ Daftar ikon di index.html sudah mutakhir: ' + ikon.length + ' ikon');
+
+/* 3. Gabung & perkecil */
 const isi = URUTAN.map(f => '/* ' + f + '.js */\n' + fs.readFileSync(path.join(DIR, 'js', f + '.js'), 'utf8')).join('\n;\n');
 const sementara = path.join(CEK ? os.tmpdir() : path.join(DIR, 'js'), '_gabung.js');
 const keluaran = CEK ? path.join(os.tmpdir(), 'app.min.cek.js') : hasil;

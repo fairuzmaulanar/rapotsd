@@ -28,6 +28,7 @@ function routes_() {
   loginOrtu:           { roles: 'pub', fn: apiLoginOrtu_ },
   loginDemo:           { roles: 'pub', fn: apiLoginDemo_ },
   loginSuperadmin:     { roles: 'pub', fn: apiLoginSuperadmin_ },
+  mintaReset:          { roles: 'pub', fn: apiMintaReset_ },   // v1.17.0: lupa sandi → permintaan untuk operator
   verifikasi:          { roles: 'pub', fn: apiVerifikasi_ },
   infoSekolah:         { roles: 'pub', fn: apiInfoSekolah_ },
   ujiNotif:            { roles: ['operator'], fn: apiUjiNotif_ },
@@ -43,6 +44,7 @@ function routes_() {
   simpanPeriode:       { roles: ['operator'], fn: apiSimpanPeriode_, w: true },
   simpanPengguna:      { roles: ['operator'], fn: apiSimpanPengguna_, w: true },
   resetSandiPengguna:  { roles: ['operator'], fn: apiResetSandiPengguna_, w: true },
+  abaikanMintaReset:   { roles: ['operator'], fn: apiAbaikanMintaReset_, w: true },   // v1.17.0
   daftarSiswa:         { roles: ['operator', 'kepsek'], fn: apiDaftarSiswa_ },
   simpanSiswa:         { roles: ['operator'], fn: apiSimpanSiswa_, w: true },
   importSiswa:         { roles: ['operator'], fn: apiImportSiswa_, w: true },
@@ -321,6 +323,7 @@ function apiLogin_(d) {
     if (sa) throw Gagal('Akun ini adalah akun Superadmin. Masuk lewat halaman "Masuk Superadmin".', 'SUPERADMIN');
     throw Gagal('Akun ini bukan akun Superadmin. Masuk lewat halaman masuk guru/staf.', 'LOGIN');
   }
+  hapusMintaReset_(u.id);   // v1.17.0: sudah bisa masuk → permintaan reset tidak perlu lagi
   var token = buatSesi_({ u: u.id, r: peran, n: u.nama }, sa ? SESI_SUPERADMIN_JAM : SESI_JAM);
   if (sa) audit_({ u: u.id, n: u.nama }, 'LOGIN_SUPERADMIN', 'Pengguna', u.id);
   // data boot ikut dikirim → hemat satu perjalanan ke server saat masuk

@@ -814,7 +814,9 @@ fieldset.field legend { padding: 0; margin-bottom: 6px; }
 .gl-err:empty { display: none; }
 .gl-kirim { width: 100%; }
 .gl-bantu { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; font-size: 0.8125rem; color: var(--gl-teks); }
-.gl-bantu a { font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.gl-bantu a, .gl-lupa { font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.gl-lupa { border: 0; background: none; color: #fff; font: 700 0.875rem var(--f-body); min-height: 40px; padding: 0 12px; border-radius: 10px; cursor: pointer; }
+.gl-lupa:hover { background: rgba(255, 255, 255, .12); }
 .gl-bantu .btn { background: rgba(255, 255, 255, .12); border: 1px solid var(--gl-garis); color: #fff !important; text-decoration: none; }
 .gl-catatan { margin: 0; text-align: center; font-size: 0.75rem; font-weight: 600; color: rgba(255, 255, 255, .65); }
 .gl-catatan [data-sk-ta]:not([hidden]) + span::before { content: " · "; }
@@ -850,6 +852,15 @@ fieldset.field legend { padding: 0; margin-bottom: 6px; }
 
 @media (max-width: 56.25em) {
   .gl-hero { padding-top: 28px; }
+}
+/* v1.17.0: kaki halaman depan diberi ruang agar tidak tertutup tombol mengambang. Di halaman masuk layar sempit, "Mode Demo"
+   turun ke bawah kartu dan "Pasang aplikasi" disembunyikan (tetap ada di halaman depan & setelah masuk). */
+.gl-depan .gl-kaki { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
+@media (max-width: 45em) { body:has(.pasang:not([hidden])) .gl-depan .gl-kaki { padding-bottom: calc(140px + env(safe-area-inset-bottom)); } }
+@media (max-width: 60em) {
+  .gl-auth .gl-tengah { padding-bottom: 20px; }
+  .gl-auth .gl-demo-buka { position: static; align-self: center; margin: 0 16px calc(24px + env(safe-area-inset-bottom)); }
+  body:has(.gl-auth) .pasang { display: none; }
 }
 @media (max-width: 40em) {
   .gl-nav { padding: 10px 10px 0; }
