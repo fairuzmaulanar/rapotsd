@@ -49,7 +49,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .ic { font-family: 'Material Symbols Outlined'; font-weight: normal; font-style: normal; font-size: 1.25rem; line-height: 1;
   display: inline-block; width: 1em; height: 1em; overflow: hidden; white-space: nowrap; direction: ltr; flex-shrink: 0;
   -webkit-font-feature-settings: 'liga'; font-feature-settings: 'liga'; -webkit-font-smoothing: antialiased; vertical-align: middle;
-  font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24; }
+  font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+  text-transform: none; letter-spacing: normal; }   /* v1.17.1: nama ikon di dalam teks kapital (.k-l, .grp) harus tetap huruf kecil, font ringkas tidak mengenali huruf kapital */
 .ic.fill { font-variation-settings: 'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 24; }
 .ic.sm { font-size: 1rem; } .ic.lg { font-size: 1.5rem; } .ic.xl { font-size: 2rem; }
 
@@ -66,6 +67,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .btn.danger { background: var(--err); color: #fff; } .btn.danger:hover { background: #961313; }
 .btn.ghost { background: transparent; border-color: var(--line-2); }
 .btn.ghost:hover { background: var(--surface-2); }
+.btn.ghost.err-t { color: var(--err); }
 .btn.text { background: transparent; padding: 0 8px; color: var(--primary-d); }
 .btn.text:hover { background: var(--primary-50); }
 .btn.sm { min-height: 32px; padding: 0 10px; font-size: 0.8125rem; }
@@ -313,7 +315,7 @@ dialog.modal::backdrop { background: rgba(15, 23, 42, .5); backdrop-filter: blur
 .leger-tbl td.l { text-align: left; }
 
 /* ---------- Responsif ---------- */
-@media (max-width: 75em) { .split { grid-template-columns: minmax(0, 1fr); } .split.kiri { grid-template-columns: 220px minmax(0, 1fr); } .split > .side-panel { position: static; } }
+@media (max-width: 75em) { .split { grid-template-columns: minmax(0, 1fr); } .split.kiri { grid-template-columns: 220px minmax(0, 1fr); } .split > .side-panel { position: static; } .split > .side-panel:empty { display: none; } }
 @media (max-width: 64em) {
   .hamb { display: grid; place-items: center; }
   /* laci tertutup: tidak terlihat, tidak bisa difokus (visibility), tetap beranimasi geser */
@@ -333,6 +335,7 @@ dialog.modal::backdrop { background: rgba(15, 23, 42, .5); backdrop-filter: blur
   .savechip .lbl-t { display: none; }
   .page-h h1 { font-size: 1.25rem; }
   .actionbar { bottom: 0; border-radius: 12px 12px 0 0; margin: 12px -14px -32px; }
+  .modal.inspeksi .modal-f .btn { flex: 1 1 auto; }
   dialog.modal, .modal.wide, .modal.xwide { width: 100%; margin: auto 0 0; border-radius: 16px 16px 0 0; max-height: 92vh; max-height: 92dvh; }
   .sheet-wrap { max-height: calc(100vh - 230px); }
   .paper-stage { padding: 8px; } .steps { grid-template-columns: minmax(0, 1fr); }
@@ -552,6 +555,13 @@ p, li { text-wrap: pretty; }
 
 /* Tabel daftar → kartu bila wadahnya sempit (label dari judul kolom, diisi js/app.js) */
 .tbl-wrap { container: tabel / inline-size; }
+/* v1.17.1: tabel persetujuan di laptop → status boleh dua baris, tombol Review tidak pernah terpotong di tepi kanan */
+@container tabel (40rem <= width < 56rem) {
+  .tbl-setuju th, .tbl-setuju td { padding-inline: 8px; }
+  .tbl-setuju td .badge { white-space: normal; }
+  .tbl-setuju :is(th, td):last-child { position: sticky; right: 0; }
+  :where(.tbl-setuju td:last-child) { background: var(--surface); }
+}
 @container tabel (width < 40rem) {
   .kartu-hp, .kartu-hp tbody { display: block; width: 100%; }
   .kartu-hp thead { display: block; }

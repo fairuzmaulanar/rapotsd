@@ -22,6 +22,7 @@ dengan data contoh lengkap (6 kelas, 156 siswa). Tidak perlu akun Google dan tid
 | `ui116.js` | Halaman Tampilan Rapor (3 tab) di HP 320/375 px & komputer, ubah urutan & kelompok, unggah logo/TTD/stempel dengan buang latar putih, tata letak cetak + pratinjau & PDF contoh, TTD di rapor wali & portal orang tua, jenis ekskul. |
 | `ui1162.js` | Data tidak hilang atau tertukar: absensi diketik cepat, antrean simpan setelah muat ulang & ganti akun, impor nilai dengan sel kosong, impor siswa (NIS/NISN), perubahan belum disimpan (TP, Rombel & Pengampu, Tampilan Rapor), pencarian di grid nilai, pilih semua di Persetujuan, keputusan di portal orang tua. |
 | `ui117.js` | Semua ikon yang tampil ada di daftar font (semua halaman & peran), tombol Mode Demo & Pasang aplikasi tidak menutupi halaman masuk (320–1366 px), lupa sandi dari halaman masuk sampai operator mereset, dan server versi lama. |
+| `ui1171.js` | Review & Persetujuan: di HP/tablet panel inspeksi terbuka sebagai jendela (setujui, kembalikan, uji petik, batal), di komputer tetap panel samping dan tombol Review tidak terpotong; tulisan "Mata pelajaran yang Anda ajar" di beranda guru. |
 | `lama/` | Kode server versi lama, untuk menguji pemasangan versi baru di atas database lama. |
 
 Menjalankan sendiri (perlu Node.js 20 atau lebih baru):
