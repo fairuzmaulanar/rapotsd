@@ -1,12 +1,12 @@
 /**
  * ============================================================
  *  RAPORKILAT SD — BACKEND (Google Apps Script REST API)
- *  Satu file berisi seluruh modul: Setup, Inti, Db, Hitung,
- *  Master, Nilai, Rapor, Migrasi, Kode (pintu masuk doGet/doPost).
+ *  Kode server dipecah menjadi 16 file .gs (folder backend/).
+ *  Pintu masuk doGet/doPost ada di Kode.gs.
  *
- *  CARA PAKAI: tempel seluruh isi file ini ke Kode.gs di editor
+ *  CARA PAKAI: buat file dengan nama dan isi yang sama di editor
  *  Apps Script, tempel appsscript.json, lalu jalankan
- *  setupAppEnvironment(). Lihat PANDUAN-INSTALASI.md.
+ *  setupAppEnvironment(). Lihat PANDUAN-INSTALASI.md bagian A2.
  *
  *  KEAMANAN: tidak ada sandi/token di file ini. Semua rahasia
  *  dibuat otomatis dan disimpan di Script Properties.

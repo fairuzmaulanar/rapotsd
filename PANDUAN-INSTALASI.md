@@ -4,7 +4,7 @@ Aplikasi rapor digital SD Kurikulum Merdeka. Terdiri dari **dua bagian terpisah*
 
 | Bagian | Isi | Dipasang di |
 |---|---|---|
-| **Backend** (server & database) | `Kode.gs` + `appsscript.json` | Google Apps Script + Google Sheets (akun Google sekolah) |
+| **Backend** (server & database) | 16 file `.gs` + `appsscript.json` di folder [`backend/`](backend/) | Google Apps Script + Google Sheets (akun Google sekolah) |
 | **Frontend** (tampilan aplikasi) | isi ZIP `raporkilat-frontend.zip` | GitHub Pages (gratis) |
 
 Urutan pemasangan: **Backend dulu** (untuk mendapatkan URL server), lalu **Frontend**.
@@ -22,15 +22,40 @@ Waktu yang dibutuhkan: ±30–45 menit untuk pertama kali.
 2. Klik judul "Proyek tanpa judul" di kiri atas → ganti menjadi `RaporKilat SD Backend`.
 3. Klik ikon roda gigi **Setelan Proyek** (Project Settings) di menu kiri → centang **"Tampilkan file manifes appsscript.json di editor"**.
 
-### A2. Tempel kode
+### A2. Buat file kode
+Kode server terdiri dari **16 file** di folder [`backend/`](backend/). Buat file dengan nama yang sama di Apps Script, satu per satu.
+Untuk menyalin isi file di GitHub: buka filenya → klik ikon **Copy raw file** di kanan atas kode.
+
 1. Kembali ke **Editor** (ikon `< >`).
-2. Klik file **`Kode.gs`** → hapus semua isinya → tempel seluruh isi file **`Kode.gs`** yang Anda terima.
-3. Klik file **`appsscript.json`** → hapus semua isinya → tempel isi file **`appsscript.json`** yang Anda terima.
-4. *(Opsional)* Di bagian atas `Kode.gs`, cari baris `var EMAIL_OPERATOR_AWAL = '';` dan isi email operator sekolah, misalnya `'operator@sdn1contoh.sch.id'`. Jika dikosongkan, akun operator pertama memakai email `operator@sekolah.id`.
-5. Tekan **Ctrl+S** untuk menyimpan.
+2. Klik file yang sudah ada, **`Kode.gs`** → hapus semua isinya → tempel isi `backend/Kode.gs`. Bila namanya `Code.gs`, ganti dulu menjadi `Kode`.
+3. Buat 15 file lainnya. Untuk tiap file: klik **+** di samping tulisan *File* → **Skrip** → ketik namanya **tanpa** `.gs` (mis. `Setup`) → Enter → hapus isi bawaannya → tempel isi file yang namanya sama.
+
+   | File | Isi |
+   |---|---|
+   | `Setup` | Pemasangan awal, akun operator pertama |
+   | `Inti` | Nomor versi, sesi masuk, keamanan |
+   | `Db` | Baca/tulis Google Sheets |
+   | `Hitung` | Rumus nilai & deskripsi |
+   | `Master` | Pengguna, siswa, rombel, mapel, pengaturan |
+   | `Nilai` | Buku nilai |
+   | `Rapor` | Leger, rapor, persetujuan, portal orang tua |
+   | `Kokurikuler` | Tema, kegiatan, kelompok kokurikuler |
+   | `TampilanRapor` | Urutan mapel, logo, TTD, stempel |
+   | `Migrasi` | Impor dari file lama |
+   | `Notif` | Notifikasi & cadangan |
+   | `Arsip` | Buku induk & surat pindah |
+   | `Pesan` | Antrean WhatsApp, blast, kontak |
+   | `Superadmin` | Akun superadmin |
+   | `Dummy` | Data contoh untuk demo |
+
+4. Klik file **`appsscript.json`** → hapus semua isinya → tempel isi `backend/appsscript.json`.
+5. *(Opsional)* Di bagian atas **`Setup.gs`**, cari baris `var EMAIL_OPERATOR_AWAL = '';` dan isi email operator sekolah, misalnya `'operator@sdn1contoh.sch.id'`. Jika dikosongkan, akun operator pertama memakai email `operator@sekolah.id`.
+6. Tekan **Ctrl+S** untuk menyimpan. Periksa daftar di kiri: harus ada 16 file `.gs` dan `appsscript.json`. Urutannya tidak berpengaruh.
+
+> Satu file hanya untuk satu isi. Bila kode yang sama tertempel di dua file, Apps Script bisa memakai kode yang lama.
 
 ### A3. Jalankan setup (sekali saja)
-1. Di bilah atas editor, pilih fungsi **`setupAppEnvironment`** → klik **Jalankan** (Run).
+1. Buka file **`Setup.gs`**. Di bilah atas editor, pilih fungsi **`setupAppEnvironment`** → klik **Jalankan** (Run).
 2. Muncul permintaan izin → **Tinjau izin** → pilih akun sekolah → jika muncul "Google belum memverifikasi aplikasi ini", klik **Lanjutan** → **Buka RaporKilat SD Backend (tidak aman)** → **Izinkan**.
    *Aplikasi hanya meminta izin mengelola Google Spreadsheet — tidak meminta akses Gmail atau Drive lain.*
 3. Buka **Log eksekusi** di bagian bawah. **Catat dua hal ini sekarang** (hanya tampil sekali):
@@ -39,6 +64,10 @@ Waktu yang dibutuhkan: ±30–45 menit untuk pertama kali.
 4. Log juga menampilkan alamat spreadsheet **"🗃️ Database — RaporKilat SD"** yang dibuat otomatis di Google Drive.
 
 > **Setup aman diulang.** Menjalankan `setupAppEnvironment` lagi tidak menghapus data dan tidak mengganti sandi.
+
+> **Fungsi tidak ada di daftar?** Daftar fungsi hanya menampilkan isi file yang sedang dibuka. Buka dulu file yang memuatnya:
+> `Setup.gs` untuk `setupAppEnvironment`, `isiDataDemo`, `resetAksesDarurat`, `bersihkanCache`;
+> `Dummy.gs` untuk `isiDataDummy`, `aktifkanModeDemo`; `Superadmin.gs` untuk `resetSandiSuperadmin`.
 
 ### A4. (Opsional) Isi data demo untuk mencoba
 Jalankan fungsi **`isiDataDemo`**. Log akan menampilkan sandi akun demo (`kepsek@demo.sch.id`, `wali4@demo.sch.id`, `wali5@demo.sch.id`, `pjok@demo.sch.id`, `pai@demo.sch.id`).
@@ -159,11 +188,33 @@ Tunggu 1–2 menit → muncul `Your site is live at https://USERNAME.github.io/r
 
 ## BAGIAN D — Memperbarui aplikasi
 
-**Backend** (setelah mengganti isi `Kode.gs`):
-**Terapkan → Kelola deployment → ikon pensil (Edit) → Versi: Versi baru → Terapkan.**
+### D1. Backend
+1. Lihat file mana yang berubah. Untuk memperbarui ke 1.17.0:
+
+   | Versi server Anda | File di `backend/` yang diganti |
+   |---|---|
+   | 1.16.0 | `Inti.gs`, `Kode.gs`, `Master.gs` |
+   | Sebelum 1.16.0, atau tidak yakin | Semua 16 file dan `appsscript.json`, lalu jalankan `setupAppEnvironment` |
+
+   Versi server yang terpasang terlihat di `URL-ANDA/exec?action=ping`, pada bagian `"v"`.
+2. Di editor Apps Script, buka tiap file itu → **Ctrl+A** → tempel isi yang baru → **Ctrl+S**.
+3. **Terapkan → Kelola deployment → ikon pensil (Edit) → Versi: Versi baru → Terapkan.**
+4. Buka lagi `URL-ANDA/exec?action=ping` dan pastikan nomor versinya sudah berubah.
+
 URL `/exec` tetap sama, jadi `config.js` tidak perlu diubah. *Jangan* membuat "Deployment baru" untuk pembaruan — itu menghasilkan URL berbeda.
 
-**Frontend** (dari folder `raporkilat-frontend`):
+### D2. Pindah dari satu `Kode.gs` gabungan ke file terpisah (sekali saja)
+Lakukan ini bila di editor hanya ada satu file `Kode.gs` yang sangat panjang (ribuan baris).
+Data sekolah dan sandi tidak berubah, karena tersimpan di spreadsheet dan Script Properties.
+
+1. Salin isi `Kode.gs` yang lama ke Notepad sebagai cadangan.
+2. Buat 15 file lainnya seperti langkah **A2** nomor 3.
+3. **Terakhir**, ganti seluruh isi `Kode.gs` dengan `backend/Kode.gs`, dan isi `appsscript.json` dengan `backend/appsscript.json`.
+4. Simpan, lalu lanjutkan dengan **D1** nomor 3 dan 4. Aplikasi tetap memakai kode lama sampai versi baru diterapkan.
+5. Bila sebelumnya memakai versi di bawah 1.16.0, jalankan juga `setupAppEnvironment` (di `Setup.gs`).
+
+### D3. Frontend
+Dari folder `raporkilat-frontend`:
 Jika Anda mengubah file di `js/`, jalankan dulu `node build.js` (perlu Node.js dari nodejs.org) agar `js/app.min.js` ikut diperbarui.
 ```bash
 git add .
@@ -219,7 +270,7 @@ Jika Anda mengubah berkas di `js/` atau `css/`, naikkan juga nomor `VERSI` di ba
 ## BAGIAN G — Notifikasi, WhatsApp, cadangan, dan PDF (versi 1.4)
 
 ### G1. Setelah memperbarui ke versi 1.4 (sekali saja)
-1. Ganti isi **`Kode.gs`** dan **`appsscript.json`** di editor Apps Script. File `appsscript.json` sekarang meminta izin tambahan **mengirim email**.
+1. Perbarui kode server (**BAGIAN D1**), termasuk **`appsscript.json`**. File `appsscript.json` sekarang meminta izin tambahan **mengirim email**.
 2. Jalankan fungsi **`setupAppEnvironment`**. Fungsi ini menambahkan kolom baru (`telp` di Pengguna, `tgl_mutasi` & `ket_mutasi` di Siswa) dan pengaturan notifikasi. Saat diminta izin **"Kirim email atas nama Anda"**, pilih **Izinkan**. Data lama tidak berubah.
 3. **Terapkan → Kelola deployment → Edit → Versi baru → Terapkan.**
 4. Masuk sebagai operator → **Profil, Periode & Predikat** → kartu **Notifikasi rapor** → klik **Pakai alamat ini** → **Simpan** → **Kirim email uji ke saya**. Email akun operator harus alamat asli; alamat berakhiran `@sekolah.id` dan `@demo.sch.id` sengaja dilewati.
@@ -256,7 +307,7 @@ Menu **Data Siswa** → ubah siswa → **Status & mutasi**: Pindah sekolah, Kelu
 
 ## BAGIAN H — Pembaruan versi 1.5 (standar web modern)
 
-Pembaruan ini **hanya frontend** — `Kode.gs` dan spreadsheet **tidak perlu diubah**.
+Pembaruan ini **hanya frontend** — kode server dan spreadsheet **tidak perlu diubah**.
 
 1. Salin isi ZIP perbaikan ke folder `raporkilat-frontend` (timpa berkas lama). ZIP tidak berisi `js/config.js`, jadi alamat server Anda tetap.
 2. Unggah: `git add .` → `git commit -m "v1.5.0"` → `git push`.
@@ -407,7 +458,7 @@ Menu baru untuk operator: **Administrasi → Tampilan Rapor**, berisi tiga tab d
 
 ## BAGIAN O — Lupa kata sandi (versi 1.17.0)
 
-Fitur ini memerlukan kode server terbaru: ganti isi kode di editor Apps Script, lalu
+Fitur ini memerlukan kode server terbaru: ganti isi `Inti.gs`, `Kode.gs`, dan `Master.gs` (lihat **BAGIAN D1**), lalu
 **Terapkan → Kelola deployment → Edit → Versi baru → Terapkan**. `setupAppEnvironment` tidak perlu dijalankan lagi.
 Selama server belum diperbarui, tombolnya tetap tampil tetapi pengguna diminta menghubungi operator secara langsung.
 
