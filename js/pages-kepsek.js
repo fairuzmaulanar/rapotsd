@@ -11,6 +11,15 @@ route('/persetujuan', {
     if (!p.alive()) return;
     let jenis = S.ctx.jenisSetuju === 'STS' ? 'STS' : 'SAS', filter = 'semua', fase = 'semua', cari = '', pilih = new Set(), inspek = S.ctx.inspek || null, prog = null;
     const isKepsek = S.peran('kepsek');
+    // v1.17.1: di layar ≤ 75em .split jadi satu kolom (app.css) dan panel samping jatuh ke bawah daftar → panel dibuka sebagai jendela
+    const sempit = matchMedia('(max-width: 75em)');
+    let jendela = null;
+    const tutupJendela = () => { if (jendela) jendela.close(); };
+    const lebarBerubah = () => {
+      if (!p.alive()) return sempit.removeEventListener('change', lebarBerubah);
+      tutupJendela(); if (prog) gambar();
+    };
+    sempit.addEventListener('change', lebarBerubah);
     mount(view, html`${kepalaHalaman('Kepala sekolah · Manajemen rapor', 'Review & Persetujuan Rapor', 'Periksa kelengkapan dan contoh rapor, lalu setujui atau kembalikan dengan catatan untuk wali kelas.',
       html`<div class="seg" data-jenis><button data-v="SAS" class="${jenis === 'SAS' ? 'on' : ''}">Akhir semester</button><button data-v="STS" class="${jenis === 'STS' ? 'on' : ''}">Tengah semester</button></div>`)}
       <div data-isi>${skeleton(8)}</div>`);
@@ -37,22 +46,22 @@ route('/persetujuan', {
           <input class="input" style="max-width:220px" placeholder="Cari rombel / wali" data-cari value="${cari}"></div>
         ${pilih.size && isKepsek ? html`<div class="card toolbar" style="background:var(--primary-50)"><b>${pilih.size} rombel dipilih</b><span class="grow"></span>
           <button class="btn sm ok" data-setujui-pilih>${ic('verified', 'sm')}Setujui terpilih</button><button class="btn sm ghost" data-batal-pilih>Batal</button></div>` : ''}
-        <div class="card"><div class="tbl-wrap"><table class="tbl kartu-hp"><thead><tr>${isKepsek ? html`<th class="c"><input type="checkbox" data-semua aria-label="Pilih semua yang diajukan di daftar ini" ${bisaPilih.length ? '' : raw('disabled')} ${bisaPilih.length && bisaPilih.every(r => pilih.has(r.id)) ? raw('checked') : ''}></th>` : ''}<th>Rombel</th><th>Wali kelas</th><th style="min-width:150px">Kelengkapan</th><th class="c">Rata NA</th><th>Status</th><th></th></tr></thead>
-          <tbody>${tampil.map(r => { const s = st(r); return html`<tr class="${r.id === inspek ? 'sel' : ''}" data-rid="${r.id}" style="cursor:pointer">
+        <div class="card"><div class="tbl-wrap"><table class="tbl kartu-hp tbl-setuju"><thead><tr>${isKepsek ? html`<th class="c"><input type="checkbox" data-semua aria-label="Pilih semua yang diajukan di daftar ini" ${bisaPilih.length ? '' : raw('disabled')} ${bisaPilih.length && bisaPilih.every(r => pilih.has(r.id)) ? raw('checked') : ''}></th>` : ''}<th>Rombel</th><th>Wali kelas</th><th style="min-width:120px">Kelengkapan</th><th class="c">Rata NA</th><th>Status</th><th></th></tr></thead>
+          <tbody>${tampil.map(r => { const s = st(r), diPanel = !sempit.matches && r.id === inspek; return html`<tr class="${diPanel ? 'sel' : ''}" data-rid="${r.id}" style="cursor:pointer">
             ${isKepsek ? html`<td class="c"><input type="checkbox" data-pilih="${r.id}" ${pilih.has(r.id) ? raw('checked') : ''} ${s.status !== 'diajukan' ? raw('disabled') : ''}></td>` : ''}
             <td><b>Kelas ${r.nama}</b> <span class="badge">Fase ${r.fase}</span><div class="xs muted">${r.jumlah} siswa</div></td>
             <td>${B.user(r.wali_id).nama || html`<span class="err-t small">–</span>`}<div class="xs muted mono">${B.user(r.wali_id).nip ? 'NIP ' + B.user(r.wali_id).nip : ''}</div></td>
             <td><div class="row"><div class="bar grow ${r.persen >= 100 ? 'ok' : r.persen < 60 ? 'err' : 'warn'}"><i style="width:${r.persen}%"></i></div><span class="small bold">${r.persen}%</span></div>${r.mapelTanpaTP ? html`<div class="xs err-t">${r.mapelTanpaTP} mapel tanpa TP</div>` : ''}</td>
             <td class="c bold">${fmt1(r.rata)}${r.remedial ? html`<div class="xs err-t">${r.remedial} remedial</div>` : ''}</td>
             <td>${badgeStatus(s.status)}${s.diajukan_at && s.status === 'diajukan' ? html`<div class="xs muted">${jamID(s.diajukan_at)}</div>` : ''}</td>
-            <td class="right"><button class="btn sm ${r.id === inspek ? 'primary' : 'ghost'}" data-inspek="${r.id}">${ic('visibility', 'sm')}Review</button></td></tr>`; })}</tbody></table></div>
+            <td class="right"><button class="btn sm ${diPanel || (sempit.matches && s.status === 'diajukan') ? 'primary' : 'ghost'}" data-inspek="${r.id}" aria-label="Review rapor Kelas ${r.nama}">${ic('visibility', 'sm')}Review</button></td></tr>`; })}</tbody></table></div>
           ${!tampil.length ? kosong('filter_alt_off', 'Tidak ada rombel', 'Ubah filter untuk melihat rombel lain.') : ''}</div>
         <div class="alert">${ic('policy')}<div><b>Kepatuhan & audit.</b> Rapor yang disetujui terkunci untuk perubahan dan mendapat kode verifikasi unik. Buka kunci hanya oleh operator dengan alasan tertulis yang tercatat di audit log.</div></div></div>
         <div class="side-panel" data-panel></div></div>`);
       panel();
     };
-    const panel = async () => {
-      const sp = $('[data-panel]', view); if (!sp) return;
+    const panel = () => {
+      const sp = $('[data-panel]', view); if (!sp || sempit.matches) return;
       const r = prog.rombel.find(x => x.id === inspek);
       if (!r) { mount(sp, kosong('touch_app', 'Pilih rombel', 'Klik "Review" pada tabel.')); return; }
       const s = st(r);
@@ -64,10 +73,34 @@ route('/persetujuan', {
           <button class="btn ok lg" data-setujui>${ic('verified', 'sm')}Setujui & terbitkan QR</button>
           <button class="btn ghost" data-kembalikan style="color:var(--err)">${ic('replay', 'sm')}Kembalikan dengan catatan</button></div>` : ''}
         ${isKepsek && s.status === 'disetujui' ? html`<div class="pad"><button class="btn ghost" data-kembalikan style="color:var(--err);width:100%">${ic('replay', 'sm')}Batalkan persetujuan (kembalikan)</button></div>` : ''}</div>`);
-      const dt = $('[data-detail]', sp);
+      isiDetail($('[data-detail]', sp), r);
+      const bs = $('[data-setujui]', sp), bk = $('[data-kembalikan]', sp);
+      if (bs) bs.onclick = () => setujui([r.id]);
+      if (bk) bk.onclick = () => kembalikan(r);
+    };
+    /** Layar sempit: isi panel yang sama di dalam jendela; tombol keputusan selalu terlihat di kaki jendela. */
+    const bukaJendela = r => {
+      const s = st(r);
+      const kembali = { label: s.status === 'disetujui' ? 'Batalkan persetujuan' : 'Kembalikan', kelas: 'ghost err-t', ikon: 'replay', onClick: async () => { await kembalikan(r); return false; } };
+      window.addEventListener('hashchange', tutupJendela);
+      modal({ judul: 'Panel inspeksi rapor · Kelas ' + r.nama, lebar: 'inspeksi',
+        isi: html`<div class="row between wrap mb-12"><div class="small"><span class="muted">Wali kelas:</span> <b>${B.user(r.wali_id).nama || '-'}</b> · Fase ${r.fase}</div>${badgeStatus(s.status)}</div>
+          <div class="col gap-12" data-detail>${skeleton(4)}</div>`,
+        aksi: !isKepsek ? [] : s.status === 'diajukan' ? [kembali, { label: 'Setujui & terbitkan QR', kelas: 'ok', ikon: 'verified', onClick: async () => { await setujui([r.id]); return false; } }]
+          : s.status === 'disetujui' ? [kembali] : [],
+        onBuka: dlg => { jendela = dlg; isiDetail($('[data-detail]', dlg), r); } })
+        .then(() => { jendela = null; window.removeEventListener('hashchange', tutupJendela); });
+    };
+    /** Klik Review / baris rombel: panel samping di layar lebar, jendela di HP & tablet. */
+    const inspeksi = id => {
+      inspek = id; S.ctx.inspek = id; S.simpanCtx();
+      if (sempit.matches) bukaJendela(prog.rombel.find(r => r.id === id)); else gambar();
+    };
+    const isiDetail = async (dt, r) => {
+      const s = st(r);
       try {
         const [lg, rd] = await Promise.all([API.call('leger', { rombel_id: r.id, periode_id: S.periodeId, jenis }), API.call('raporData', { rombel_id: r.id, periode_id: S.periodeId, jenis })]);
-        if (!p.alive() || inspek !== r.id) return;
+        if (!p.alive() || !dt.isConnected) return;   // panel sudah diganti rombel lain / jendela sudah ditutup
         const dist = {};
         (S.boot.predikat || []).forEach(x => { dist[x.label] = 0; });
         rd.rapor.forEach(x => x.mapel.forEach(m => { const pr = Hitung.predikat(m.na, S.boot.predikat); if (pr) dist[pr.label]++; }));
@@ -94,9 +127,6 @@ route('/persetujuan', {
           modal({ judul: 'Pratinjau rapor — ' + x.siswa.nama, lebar: 'xwide', isi: html`<div class="paper-stage">${Cetak.lembar(rd, x, opsi)}</div>`, onBuka: bg => Cetak.gambarQR(bg) });
         };
       } catch (e) { if (p.alive()) mount(dt, html`<div class="alert err">${ic('error')}<span>${e.message}</span></div>`); }
-      const bs = $('[data-setujui]', sp), bk = $('[data-kembalikan]', sp);
-      if (bs) bs.onclick = () => setujui([r.id]);
-      if (bk) bk.onclick = () => kembalikan(r);
     };
     const setujui = async ids => {
       const nama = ids.map(id => 'Kelas ' + prog.rombel.find(r => r.id === id).nama).join(', ');
@@ -107,6 +137,7 @@ route('/persetujuan', {
         <p class="xs muted">Persetujuan ini adalah persetujuan dalam aplikasi sekolah (tercatat di audit log), bukan tanda tangan elektronik tersertifikasi BSrE.</p></div>`,
         aksi: [{ label: 'Batal', kelas: 'ghost', nilai: null }, { label: 'Setujui & kunci', kelas: 'ok', ikon: 'done_all', onClick: bg => API.call('setujuiRapor', { rombel_ids: ids, periode_id: S.periodeId, jenis, password: nilaiForm(bg).password }) }] });
       if (!v) return;
+      tutupJendela();
       const ok = v.filter(x => x.ok).length, gagal = v.filter(x => !x.ok);
       toast(ok + ' rombel disetujui.' + (gagal.length ? ' ' + gagal.map(g => g.pesan).join(' ') : ''), gagal.length ? 'warn' : 'ok', 'Persetujuan tersimpan');
       pilih.clear(); await segarkan();
@@ -119,7 +150,7 @@ route('/persetujuan', {
         <div class="field"><label>Instruksi perbaikan</label><textarea class="textarea" name="catatan" rows="4" placeholder="Mis. Lengkapi SAS PJOK 2 siswa dan perbaiki deskripsi Matematika."></textarea></div></div>`,
         onBuka: bg => $$('[data-tag]', bg).forEach(b => b.onclick = () => { const t = $('[name=catatan]', bg); t.value = (t.value ? t.value + '; ' : '') + b.textContent; t.focus(); }),
         aksi: [{ label: 'Batal', kelas: 'ghost', nilai: null }, { label: 'Kirim catatan & buka edit', kelas: 'danger', ikon: 'send', onClick: bg => API.call('kembalikanRapor', { rombel_id: r.id, periode_id: S.periodeId, jenis, catatan: nilaiForm(bg).catatan }) }] });
-      if (v) { toast('Rapor dikembalikan ke wali kelas.', 'ok'); await segarkan(); }
+      if (v) { tutupJendela(); toast('Rapor dikembalikan ke wali kelas.', 'ok'); await segarkan(); }
     };
     const segarkan = async () => {
       API.invalidate('progres'); API.invalidate('leger'); API.invalidate('raporData');
@@ -129,11 +160,11 @@ route('/persetujuan', {
     };
     isi.addEventListener('click', e => {
       const f = e.target.closest('[data-filter] button'); if (f) { filter = f.dataset.v; gambar(); return; }
-      const ins = e.target.closest('[data-inspek]'); if (ins) { inspek = ins.dataset.inspek; S.ctx.inspek = inspek; S.simpanCtx(); gambar(); return; }
+      const ins = e.target.closest('[data-inspek]'); if (ins) return inspeksi(ins.dataset.inspek);
       if (e.target.closest('[data-setujui-pilih]')) return setujui([...pilih]);
       if (e.target.closest('[data-batal-pilih]')) { pilih.clear(); gambar(); return; }
-      const tr = e.target.closest('tr[data-rid]');
-      if (tr && !e.target.closest('input,button')) { inspek = tr.dataset.rid; gambar(); }
+      const tr = e.target.closest('tr[data-rid]'), td = e.target.closest('td');
+      if (tr && !e.target.closest('input,button') && !(td && $('input', td))) inspeksi(tr.dataset.rid);   // ketukan meleset di kotak pilih tidak membuka panel
     });
     isi.addEventListener('change', e => {
       if (e.target.dataset.pilih) { e.target.checked ? pilih.add(e.target.dataset.pilih) : pilih.delete(e.target.dataset.pilih); gambar(); }

@@ -61,17 +61,20 @@ const server = http.createServer((req, res) => {
   const bagian = fn => kelompok.push(giliran(fn).catch(e => galat.push('berhenti di tengah: ' + String(e.message).split('\n')[0] + ' ' + ((String(e.stack).match(/ui117\.js:\d+/g) || [])[0] || ''))));
   const tunggu = (page, ms) => page.waitForTimeout(ms);
 
-  // 1. setiap ikon yang tampil harus ada di daftar font; yang terlewat akan tampil sebagai tulisan
+  // 1. setiap ikon yang tampil harus ada di daftar font; yang terlewat akan tampil sebagai tulisan.
+  //    v1.17.1: font ringkas hanya mengenali nama huruf kecil → gaya teks kapital dari induknya tidak boleh menular ke ikon
   const RUTE = fs.readdirSync(path.join(APP, 'js')).filter(f => /^pages-.*\.js$/.test(f)).flatMap(f => [...fs.readFileSync(path.join(APP, 'js', f), 'utf8').matchAll(/^route\('(\/[a-z0-9-]*)'/gm)].map(m => m[1]));
   const jelajah = (nama, s, rute) => bagian(async () => {
-    const { ctx, page } = await konteks(s); const kurang = {}; let n = 0;
+    const { ctx, page } = await konteks(s); const kurang = {}, kapital = {}; let n = 0;
     for (const r of rute) {
       await page.goto(URL0 + '#' + r); await tunggu(page, 250);
       await page.waitForFunction(() => !document.querySelector('#app .skel, #app .skeleton'), null, { timeout: 6000 }).catch(() => {});
       const tampil = await page.$$eval('.ic', a => [...new Set(a.map(x => x.textContent.trim()).filter(Boolean))]);
+      (await page.$$eval('.ic', a => a.filter(x => { const c = getComputedStyle(x); return c.textTransform !== 'none' || c.letterSpacing !== 'normal'; }).map(x => x.textContent.trim()))).forEach(x => { kapital[x] = r; });
       n += tampil.length; tampil.filter(x => !IKON.has(x)).forEach(x => { kurang[x] = r; });
     }
     cek(n > rute.length && !Object.keys(kurang).length, `ikon (${nama}, ${rute.length} halaman): semua ada di daftar font`, n + ' ' + JSON.stringify(kurang));
+    cek(!Object.keys(kapital).length, `ikon (${nama}): tidak ikut gaya huruf kapital`, JSON.stringify(kapital));
     await ctx.close();
   });
   const PUBLIK = ['/', '/masuk', '/ortu', '/masuk-superadmin', '/panduan', '/privasi', '/404'].filter(r => RUTE.includes(r)), staf = RUTE.filter(r => !PUBLIK.includes(r) && r !== '/portal');

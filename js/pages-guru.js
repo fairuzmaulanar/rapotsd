@@ -84,7 +84,7 @@ function ikatPilihMr(view) {
   };
 }
 function tanpaMapel(view, judul) {
-  mount(view, html`${kepalaHalaman('Penilaian', judul, '')}${kosong('menu_book', 'Belum ada mapel yang Anda ampu', 'Minta operator menetapkan Anda sebagai guru pengampu atau wali kelas pada menu Rombel & Pengampu.')}`);
+  mount(view, html`${kepalaHalaman('Penilaian', judul, '')}${kosong('menu_book', 'Belum ada mata pelajaran yang Anda ajar', 'Minta operator menetapkan Anda sebagai guru pengampu atau wali kelas pada menu Rombel & Pengampu.')}`);
 }
 
 /* ============================================================
@@ -150,14 +150,14 @@ function isiBeranda(d) {
         <div class="bar"><i style="width:${r.persen}%"></i></div>
         ${stAktif(r).status === 'revisi' && stAktif(r).catatan ? html`<div class="alert err small">${ic('feedback', 'sm')}<span><b>Rapor ${stAktif(r).jenis} dikembalikan:</b> ${stAktif(r).catatan}</span></div>` : ''}
         <div class="row wrap"><a class="btn sm" href="#/kelas" data-rb="${r.id}">Absensi & catatan</a><a class="btn sm" href="#/kokurikuler" data-rb="${r.id}">Kokurikuler</a><a class="btn sm primary" href="#/rapor" data-rb="${r.id}">Leger & rapor</a></div></div>`)}</div></div>` : ''}
-    ${mrSaya.length ? html`<div class="card pad mb-12"><h3 class="row">${ic('grid_on')}Mapel yang saya ampu</h3><div class="mcards mt-12">${mrSaya.map(kartuMr)}</div></div>` : ''}
+    ${mrSaya.length ? html`<div class="card pad mb-12"><h3 class="row">${ic('grid_on')}Mata pelajaran yang Anda ajar</h3><p class="small muted mt-8">Pilih mata pelajaran untuk membuka nilainya.</p><div class="mcards mt-12">${mrSaya.map(kartuMr)}</div></div>` : ''}
     ${admin ? html`<div class="card"><div class="card-h"><h3>${ic('monitoring')}Progres per rombel</h3><a class="btn sm ghost" href="#/monitoring">Detail</a></div>
       <div class="tbl-wrap"><table class="tbl kartu-hp"><thead><tr><th>Rombel</th><th>Wali kelas</th><th class="c">Siswa</th><th style="min-width:160px">Progres nilai</th><th class="c">Rata NA</th><th>Status rapor</th></tr></thead>
       <tbody>${d.rombel.map(r => html`<tr><td><b>Kelas ${r.nama}</b> <span class="badge">Fase ${r.fase}</span></td><td>${B.user(r.wali_id).nama || html`<span class="err-t small">Belum ditetapkan</span>`}</td>
         <td class="c">${r.jumlah}</td><td><div class="row"><div class="bar grow"><i style="width:${r.persen}%"></i></div><span class="small bold">${r.persen}%</span></div></td>
         <td class="c">${fmt1(r.rata)}</td><td>${badgeAktif(r)}</td></tr>`)}</tbody></table></div>
       ${!d.rombel.length ? kosong('meeting_room', 'Belum ada rombel', 'Operator membuat rombel di menu Rombel & Pengampu.') : ''}</div>` : ''}
-    ${!admin && !mrSaya.length && !waliRb.length ? kosong('hourglass_empty', 'Belum ada tugas', 'Anda belum ditetapkan sebagai pengampu mapel atau wali kelas pada periode ini.') : ''}`;
+    ${!admin && !mrSaya.length && !waliRb.length ? kosong('hourglass_empty', 'Belum ada tugas', 'Anda belum ditetapkan sebagai guru mata pelajaran atau wali kelas pada periode ini.') : ''}`;
 }
 document.addEventListener('click', e => {
   const a = e.target.closest('a[data-mr]');
