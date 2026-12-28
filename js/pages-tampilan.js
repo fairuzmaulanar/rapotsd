@@ -225,7 +225,11 @@ route('/tampilan-rapor', {
       gambarPratinjau();
     };
     const muat = async selesai => {
-      const baru = await API.call('aturRapor', {});
+      let j;   // halaman ini menyunting datanya langsung → selalu bekerja pada salinan
+      await API.swr('aturRapor', {}, baru => { j = pasang(JSON.parse(JSON.stringify(baru)), selesai); }, { ttl: 5000, ketat: true });
+      await j;
+    };
+    const pasang = async (baru, selesai) => {
       if (!p.alive()) return;
       terima(baru, selesai);
       await Cetak.siapkanGambar({ gambar: Object.fromEntries(Object.keys(d.aset).map(j => [j === 'ttd_kepsek' ? 'ttd_kepsek' : j, d.aset[j].id])) });

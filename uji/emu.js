@@ -92,9 +92,9 @@ function makeCtx(st) {
   vm.createContext(ctx);
   vm.runInContext(bacaKode(process.env.KODE), ctx, { filename: 'Kode.gs' });
   // permintaan baru = eksekusi baru: hapus memo per-eksekusi
-  ctx.req = (action, data, token) => {
+  ctx.req = (action, data, token, sesudah) => {   // sesudah (v1.18.0): bacaan yang dijawab dalam perjalanan yang sama
     vm.runInContext('_TBL = {}; _SH = {}; _SS = null; _VER_MEMO = {}; _PROP_MEMO = null; _AUDIT = []; _NOTIF = []; if (typeof _DALAM_KUNCI !== "undefined") _DALAM_KUNCI = false; if (typeof _GALAT !== "undefined") _GALAT = [];', ctx);
-    const out = ctx.doPost({ postData: { contents: JSON.stringify({ action, data, token }) } });
+    const out = ctx.doPost({ postData: { contents: JSON.stringify(sesudah ? { action, data, token, sesudah } : { action, data, token }) } });
     return JSON.parse(out.s);
   };
   ctx.run = (code) => { vm.runInContext('_TBL = {}; _SH = {}; _SS = null; _VER_MEMO = {}; _PROP_MEMO = null; _AUDIT = []; if (typeof _DALAM_KUNCI !== "undefined") _DALAM_KUNCI = false; if (typeof _GALAT !== "undefined") _GALAT = [];', ctx); return vm.runInContext(code, ctx); };

@@ -9,7 +9,7 @@
  * ============================================================
  */
 
-var APP_VERSION = '1.17.0';
+var APP_VERSION = '1.18.0';
 var SESI_SUPERADMIN_JAM = 8; // v1.14.0: sesi superadmin lebih pendek
 var SESI_JAM = 12;          // masa berlaku token sesi guru/staf
 var SESI_ORTU_JAM = 72;     // masa berlaku token portal orang tua
@@ -73,6 +73,23 @@ var CacheX = {
       return true;
     } catch (e) { return false; }
   },
+  /** v1.18.0: banyak kunci sekaligus dalam satu panggilan cache (tiap panggilan ±10–30 ms). Hanya yang ditemukan yang dikembalikan. */
+  banyak: function (keys) {
+    var out = {};
+    for (var a = 0; a < keys.length; a += 40) {
+      var bagian = keys.slice(a, a + 40);
+      try {
+        var hit = this.c().getAll(bagian);
+        for (var i = 0; i < bagian.length; i++) {
+          var k = bagian[i], s = hit[k];
+          if (s == null) continue;
+          var v = s.indexOf('__chunks:') === 0 ? this.get(k) : JSON.parse(s);
+          if (v !== null) out[k] = v;
+        }
+      } catch (e) { /* yang belum terbaca dianggap tidak ada di cache → dibaca dari sheet */ }
+    }
+    return out;
+  },
   remove: function (key) { try { this.c().remove(key); } catch (e) {} }
 };
 
@@ -81,7 +98,20 @@ var CacheX = {
  * dibuat versi baru sehingga cache data lama otomatis tidak terpakai.
  */
 var _VER_MEMO = {};
+/** v1.18.0: semua versi dibaca sekali per eksekusi (satu panggilan cache, bukan satu per tabel). */
+function muatVer_() {
+  if (_VER_MEMO['*']) return;
+  _VER_MEMO['*'] = 1;
+  var s = TABEL_CACHE.map(function (n) { return 't_' + n; });
+  Object.keys(BLOK_JSON).forEach(function (n) { s.push('ix_' + n, 'rk_' + n, 'b_' + n); });
+  try {
+    var hit = CacheService.getScriptCache().getAll(s.map(function (x) { return 'ver_' + x; }));
+    s.forEach(function (x) { if (hit['ver_' + x] && !_VER_MEMO[x]) _VER_MEMO[x] = hit['ver_' + x]; });
+  } catch (e) { /* dibaca satu per satu di ver_ */ }
+}
 function ver_(scope) {
+  if (_VER_MEMO[scope]) return _VER_MEMO[scope];
+  muatVer_();
   if (_VER_MEMO[scope]) return _VER_MEMO[scope];
   var c = CacheService.getScriptCache(), k = 'ver_' + scope, v = c.get(k);
   if (!v) { v = String(Date.now()) + acak_(3); c.put(k, v, 21600); }
@@ -319,6 +349,7 @@ function denganKunci_(fn, ms) {
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(ms || 20000)) throw Gagal('Server sedang sibuk, coba simpan lagi beberapa detik.', 'SIBUK');
   _DALAM_KUNCI = true;
+  _VER_MEMO = {};   // v1.18.0: versi yang dibaca sebelum antre bisa sudah usang → tabel di dalam kunci dibaca dengan versi terbaru
   try { return fn(); } finally {
     try { tulisAudit_(); } catch (e) { /* audit tidak boleh menggagalkan respons */ }
     _DALAM_KUNCI = false;

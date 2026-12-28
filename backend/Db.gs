@@ -329,10 +329,10 @@ function bacaBlok_(name, keys) {
   var out = {}, kurang = [];
   if (!keys.length) return out;
   var ver = ver_('b_' + name);
-  var c = CacheService.getScriptCache();
   var ckeys = keys.map(function (k) { return 'b_' + name + '_' + ver + '_' + k; });
+  var hit = CacheX.banyak(ckeys);   // v1.18.0: satu panggilan untuk semua mapel sekelas
   keys.forEach(function (k, i) {
-    var v = CacheX.get(ckeys[i]);
+    var v = hit[ckeys[i]];
     if (v) out[k] = v; else kurang.push(k);
   });
   if (!kurang.length) return out;

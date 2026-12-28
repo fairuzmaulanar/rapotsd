@@ -5,7 +5,7 @@
    ============================================================ */
 'use strict';
 
-const APP_VERSI = '1.17.1';
+const APP_VERSI = '1.18.0';
 
 /* ---------- Utilitas DOM & HTML aman ---------- */
 const $ = (s, el = document) => el.querySelector(s);
@@ -202,6 +202,8 @@ function bersihkanSisaSesi() {
   try { Object.keys(localStorage).filter(k => k.startsWith('rk:c:') || k.startsWith('rk:boot:')).forEach(k => localStorage.removeItem(k)); } catch (e) {}
 }
 (function muatSesi() {
+  // v1.18.0: gambar TTD, catatan audit, dan boot tidak lagi disalin ke cache perangkat → buang sisa versi lama
+  try { Object.keys(localStorage).filter(k => /^rk:c:[^|]*:(aset|auditLog|boot)\|/.test(k)).forEach(k => localStorage.removeItem(k)); } catch (e) {}
   let s = SS.get('rk:sesi');
   if (s && s.token) S.bersama = true; else s = LS.get('rk:sesi');
   if (s && s.token) { S.token = s.token; S.user = s.user; }
@@ -225,7 +227,7 @@ function keluar(pesan) {
   S.token = null; S.user = null; S.boot = null; S.bersama = false;
   LS.del('rk:sesi'); SS.del('rk:sesi');
   if (uid) LS.del('rk:boot:' + uid);
-  Object.keys(localStorage).filter(k => k.startsWith('rk:c:')).forEach(k => LS.del(k));
+  API.bersih();
   Laci.tutup(false);
   location.hash = '#/masuk';
   if (pesan) setTimeout(() => toast(pesan, 'warn'), 50);
@@ -250,7 +252,27 @@ const API = (() => {
   const inflight = new Map();
   const mem = new Map();
   let epoch = 0;
-  const BACA = /^(boot|bukuNilai|rombelDetail|waliData|kokurikuler|dataKoku|kokuKelompok|aturRapor|aset|leger|raporData|progres|auditLog|daftarSiswa|ortuRapor|verifikasi|infoSekolah|ping|migrasiPindai|batch)$/;
+  const BACA = /^(boot|bukuNilai|rombelDetail|waliData|kokurikuler|dataKoku|kokuKelompok|aturRapor|aset|leger|raporData|progres|auditLog|daftarSiswa|ortuRapor|verifikasi|infoSekolah|ping|migrasiPindai|pesanInfo|daftarBlast|riwayatPesan|crmDaftar|saInfo|bukuInduk|batch)$/;
+  /* v1.18.0 (gas-scale-turbo2): satu perjalanan ke Apps Script ±2 detik walau servernya hanya bekerja 0,02–0,5 detik,
+     jadi yang dihemat adalah jumlah perjalanan yang DITUNGGU pengguna. */
+  const SENDIRI = /^(aset|verifikasi|infoSekolah|ping|migrasiPindai|bukuInduk|batch)$/;              // tidak digabung: aksi publik, atau jawabannya besar/lama
+  const TANPA_CACHE = /^(aset|migrasiPindai)$/;                                                      // gambar TTD & stempel hanya di memori Cetak
+  const HANYA_MEMORI = /^(boot|auditLog|pesanInfo|daftarBlast|riwayatPesan|crmDaftar|saInfo|bukuInduk)$/;   // nomor HP, catatan audit, pengaturan superadmin: tidak ditulis ke penyimpanan perangkat
+  const BUKAN_TULIS = /^(login|mintaReset|laporGalat|eksporERapor|ingatkanGuru|ujiNotif|laporanGalat|blastSasaran|crmInteraksi|pratinjauRetensi)/;
+  const SIMPAN_OTOMATIS = /^(simpanNilai|simpanDeskripsi|simpanCatatanFormatif|simpanWali|simpanNilaiKoku)$/;
+  const RINGKASAN = /^(leger|raporData|progres)$/;                                                   // berubah karena simpan otomatis di halaman lain
+  let tTulis = 0, tOtomatis = 0;                                                                     // saat perubahan terakhir diterima server
+  const batasTulis = a => RINGKASAN.test(a) ? Math.max(tTulis, tOtomatis) : tTulis;
+  /** Bacaan yang pasti dibutuhkan setelah menyimpan: ikut dijawab dalam perjalanan yang sama (server ≥ 1.18.0; server lama mengabaikannya). */
+  const IKUT = [
+    ['boot', () => ({}), 'simpanPengaturan simpanPredikat simpanPeriode simpanPengguna resetSandiPengguna abaikanMintaReset simpanSiswa importSiswa simpanRombel hapusRombel setAnggota naikKelas simpanMapel simpanMapelRombel hapusMapelRombel terapkanBobot simpanEkskul ajukanRapor kunciRapor bukaKunciRapor simpanTemaKoku hapusTemaKoku saSimpanToken unggahAset hapusAset'],
+    ['progres', () => ({ periode_id: S.periodeId }), 'kunciRapor bukaKunciRapor'],
+    ['daftarSiswa', () => ({}), 'simpanSiswa importSiswa buatPinOrtu'],
+    ['rombelDetail', d => ({ rombel_id: d.rombel_id }), 'setAnggota'],
+    ['dataKoku', () => ({ periode_id: S.periodeId }), 'simpanTemaKoku hapusTemaKoku simpanKegiatanLintas simpanKelompokKoku hapusKelompokKoku'],
+    ['aturRapor', () => ({}), 'unggahAset hapusAset']
+  ].map(([a, arg, aksi]) => [a, arg, aksi.split(' ')]);
+  const ikutan = (action, data) => IKUT.filter(x => x[2].includes(action)).map(x => ({ action: x[0], data: x[1](data || {}) }));
 
   async function post(action, data, opt = {}) {
     if (!window.CONFIG || !CONFIG.GAS_URL || /GANTI_DENGAN/.test(CONFIG.GAS_URL)) {
@@ -263,7 +285,7 @@ const API = (() => {
       const res = await fetch(CONFIG.GAS_URL, {
         method: 'POST', redirect: 'follow', signal: ctl.signal,
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ action, token, data: data || {} })
+        body: JSON.stringify(Object.assign({ action, token, data: data || {} }, opt.sesudah && opt.sesudah.length ? { sesudah: opt.sesudah } : {}))
       });
       let j;
       try { j = await res.json(); } catch (e) { const x = new Error('Server mengembalikan respons tidak valid. Pastikan Web App di-deploy dengan akses "Anyone".'); x.code = 'NET'; throw x; }
@@ -272,6 +294,7 @@ const API = (() => {
         if (j.code === 'SESI' && token && token === S.token) keluar('Sesi Anda berakhir. Silakan masuk lagi.');   // jawaban untuk sesi lama tidak mengeluarkan sesi yang sekarang
         throw e;
       }
+      if (opt.sesudah) opt.hasil = Array.isArray(j.sesudah) ? j.sesudah : [];
       return j.data;
     } catch (e) {
       if (e.name === 'AbortError') { const x = new Error('Koneksi terlalu lambat. Coba lagi.'); x.code = 'NET'; throw x; }
@@ -286,41 +309,104 @@ const API = (() => {
   function cacheGet(a, d) {
     const k = ck(a, d);
     if (mem.has(k)) return mem.get(k);
-    const v = LS.get(k);
+    const v = HANYA_MEMORI.test(a) ? null : LS.get(k);
     if (v) mem.set(k, v);
     return v;
   }
-  function cacheSet(a, d, val) {
-    const k = ck(a, d), v = { t: Date.now(), d: val };
-    mem.set(k, v);
+  /** t = saat permintaan DIMULAI: jawaban yang berangkat sebelum sebuah perubahan tersimpan tidak dianggap lebih baru dari perubahan itu. */
+  function cacheSet(a, d, val, t = Date.now(), ikut) {
+    if (TANPA_CACHE.test(a)) return;
+    const k = ck(a, d), v = { t, d: val };
+    mem.set(k, ikut === undefined ? v : Object.assign({ ikut }, v));
+    if (HANYA_MEMORI.test(a)) return;
     const s = JSON.stringify(v);
     if (s.length < 400000) LS.set(k, v);
   }
+  /** Buang salinan satu aksi. Salinan yang baru saja ikut dikirim bersama penyimpanan terakhir dipertahankan (sudah terbaru). */
   function invalidate(action) {
     const pre = 'rk:c:' + (S.user ? S.user.id : '-') + ':' + action + '|';
-    [...mem.keys()].filter(k => k.startsWith(pre)).forEach(k => mem.delete(k));
-    Object.keys(localStorage).filter(k => k.startsWith(pre)).forEach(k => LS.del(k));
+    const baru = k => { const v = mem.get(k); return !!v && v.ikut === epoch; };
+    Object.keys(localStorage).filter(k => k.startsWith(pre) && !baru(k)).forEach(k => LS.del(k));
+    [...mem.keys()].filter(k => k.startsWith(pre) && !baru(k)).forEach(k => mem.delete(k));
+  }
+  /** Buang semua salinan data (keluar, atau "Muat ulang data dari server"). */
+  function bersih() {
+    epoch++; mem.clear();
+    Object.keys(localStorage).filter(k => k.startsWith('rk:c:')).forEach(k => LS.del(k));
+  }
+  /** Data tersimpan bila umurnya < umur ms dan belum ada perubahan sesudahnya; selain itu null. */
+  function segar(action, data, umur) {
+    const c = cacheGet(action, data);
+    return c && c.t >= batasTulis(action) && Date.now() - c.t < umur ? c.d : null;
+  }
+
+  /* Penggabung: semua bacaan pada saat yang sama → satu permintaan 'batch'. Yang ditunggu pengguna tidak dicampur dengan
+     yang berjalan di latar (server mengerjakan isi batch berurutan); opt.grup memisahkan paket besar. */
+  let antre = null;
+  function gabung(action, data, opt) {
+    return new Promise((ok, gagal) => {
+      if (!antre) { antre = new Map(); setTimeout(kirimAntre, 0); }
+      const g = opt.grup || (opt.silent ? 'latar' : 'depan');
+      if (!antre.has(g)) antre.set(g, []);
+      antre.get(g).push({ action, data: data || {}, ok, gagal, silent: !!opt.silent });
+    });
+  }
+  function kirimAntre() {
+    const semua = antre; antre = null;
+    semua.forEach(xs => {
+      while (xs.length) {
+        const paket = xs.splice(0, 10), silent = paket.every(x => x.silent);
+        if (paket.length === 1) { post(paket[0].action, paket[0].data, { silent }).then(paket[0].ok, paket[0].gagal); continue; }
+        post('batch', { calls: paket.map(x => ({ action: x.action, data: x.data })) }, { silent }).then(hs => paket.forEach((x, i) => {
+          const r = (hs || [])[i] || {};
+          if (r.success) return x.ok(r.data);
+          const e = new Error(r.message || 'Terjadi kesalahan.'); e.code = r.code || 'SERVER'; x.gagal(e);
+        }), e => paket.forEach(x => x.gagal(e)));
+      }
+    });
+  }
+
+  async function tulis(action, data, opt) {
+    const o = Object.assign({}, opt), minta = opt.sesudah ? [] : ikutan(action, data), id = S.user && S.user.id;
+    if (minta.length) o.sesudah = minta;
+    epoch++;
+    let r;
+    try { r = await post(action, data, o); }
+    finally {
+      epoch++;   // bacaan yang berangkat selama penyimpanan berjalan tidak dipakai lagi oleh permintaan berikutnya
+      if (SIMPAN_OTOMATIS.test(action)) tOtomatis = Date.now(); else if (!BUKAN_TULIS.test(action)) tTulis = Date.now();
+    }
+    if (opt.sesudah) opt.hasil = o.hasil;
+    else if (o.hasil && id === (S.user && S.user.id)) o.hasil.forEach((h, i) => { if (h && h.success && minta[i]) cacheSet(minta[i].action, minta[i].data, h.data, Date.now(), epoch); });
+    return r;
   }
 
   function call(action, data, opt = {}) {
-    if (!BACA.test(action)) { epoch++; return post(action, data, opt); }
-    const k = epoch + '|' + kunci(action, data);
-    if (inflight.has(k)) return inflight.get(k);
-    const id = S.user && S.user.id;   // jawaban yang datang setelah ganti akun tidak masuk cache akun lain
-    const p = post(action, data, opt).then(r => { if (action !== 'batch' && id === (S.user && S.user.id)) cacheSet(action, data, r); return r; });
-    inflight.set(k, p);
+    if (!BACA.test(action)) return tulis(action, data, opt);
+    const k = epoch + '|' + kunci(action, data), jalan = inflight.get(k);
+    if (jalan) {   // permintaan yang sama sedang berjalan (mis. sudah diambil lebih dulu di latar) → menumpang
+      if (!opt.silent && jalan.silent) { jalan.silent = false; TopProg.start(); jalan.p.then(TopProg.done, TopProg.done); }
+      return jalan.p;
+    }
+    const id = S.user && S.user.id, t = Date.now();   // jawaban yang datang setelah ganti akun tidak masuk cache akun lain
+    const p = (opt.timeout || SENDIRI.test(action) ? post(action, data, opt) : gabung(action, data, opt))
+      .then(r => { if (action !== 'batch' && id === (S.user && S.user.id)) cacheSet(action, data, r, t); return r; });
+    inflight.set(k, { p, silent: !!opt.silent });
     p.then(() => inflight.delete(k), () => inflight.delete(k));
     return p;
   }
 
-  /** Stale-While-Revalidate: tampilkan cache seketika, lalu perbarui. */
+  /** Stale-While-Revalidate: tampilkan cache seketika, lalu perbarui.
+   *  opt.ketat: setelah pengguna menyimpan sesuatu, data lama tidak ditampilkan (tunggu yang baru). */
   async function swr(action, data, onData, opt = {}) {
     const ttl = opt.ttl === undefined ? 20000 : opt.ttl;
-    const c = cacheGet(action, data);
+    let c = cacheGet(action, data);
+    const lama = c && c.t < batasTulis(action);
+    if (lama && opt.ketat) c = null;
     if (c) onData(c.d, { stale: true });
-    if (c && Date.now() - c.t < ttl) return c.d;
+    if (c && !lama && Date.now() - c.t < ttl) return c.d;
     try {
-      const d = await call(action, data, { silent: !!c });
+      const d = await call(action, data, { silent: !!c, timeout: opt.timeout });
       if (!c || JSON.stringify(c.d) !== JSON.stringify(d)) onData(d, { stale: false });
       return d;
     } catch (e) {
@@ -330,26 +416,20 @@ const API = (() => {
       return c.d;
     }
   }
+  /** Seperti swr untuk halaman berisi formulir: mengembalikan salinan data yang paling cepat tersedia,
+   *  lalu memanggil padaBaru(data) bila isi di server ternyata berbeda. */
+  function ambil(action, data, opt = {}, padaBaru) {
+    const salin = d => JSON.parse(JSON.stringify(d));
+    return new Promise((ok, gagal) => {
+      let dapat = false;
+      swr(action, data, d => { if (!dapat) { dapat = true; ok(salin(d)); } else if (padaBaru) padaBaru(salin(d)); }, opt).catch(e => { if (!dapat) gagal(e); });
+    });
+  }
 
-  /* Batch prefetch: beberapa prefetch dalam satu tick digabung jadi 1 permintaan. */
-  let antri = [], tBatch = null;
-  function prefetch(action, data) {
-    const c = cacheGet(action, data);
-    if (c && Date.now() - c.t < 30000) return;
-    if (antri.some(x => kunci(x.action, x.data) === kunci(action, data))) return;
-    antri.push({ action, data });
-    clearTimeout(tBatch);
-    tBatch = setTimeout(async () => {
-      const calls = antri.splice(0, 10);
-      if (!calls.length) return;
-      if (calls.length === 1) { call(calls[0].action, calls[0].data, { silent: true }).catch(() => {}); return; }
-      const id = S.user && S.user.id;
-      try {
-        const res = await post('batch', { calls }, { silent: true });
-        if (id !== (S.user && S.user.id)) return;
-        res.forEach((r, i) => { if (r.success) cacheSet(calls[i].action, calls[i].data, r.data); });
-      } catch (e) { /* prefetch boleh gagal diam-diam */ }
-    }, 30);
+  /** Ambil lebih dulu di latar. Digabung otomatis; dilewati bila salinannya masih baru. */
+  function prefetch(action, data, opt = {}) {
+    if (navigator.onLine === false || segar(action, data, opt.umur || 30000)) return;
+    call(action, data, { silent: true, grup: opt.grup }).catch(() => { /* prefetch boleh gagal diam-diam */ });
   }
 
   /** Kirim cadangan saat tab ditutup (tidak menunggu respons). */
@@ -359,7 +439,7 @@ const API = (() => {
       return navigator.sendBeacon && navigator.sendBeacon(CONFIG.GAS_URL, new Blob([body], { type: 'text/plain;charset=utf-8' }));
     } catch (e) { return false; }
   }
-  return { call, swr, prefetch, cacheGet, cacheSet, invalidate, beacon };
+  return { call, swr, ambil, segar, prefetch, cacheGet, cacheSet, invalidate, bersih, beacon };
 })();
 
 /* ============================================================
@@ -791,12 +871,14 @@ window.addEventListener('hashchange', async () => {
 });
 
 /* ---------- Boot data (sekali per sesi, disimpan untuk muat instan) ---------- */
-async function muatBoot(paksa) {
+async function muatBoot(paksa, diam) {
   if (S.boot && !paksa) {
-    API.call('boot', {}, { silent: true }).then(b => terapkanBoot(b)).catch(() => {});
+    // v1.18.0: cukup sekali per menit, bukan setiap ganti halaman (kecuali baru saja ada perubahan)
+    const id = S.user.id;
+    if (!API.segar('boot', {}, 60000)) API.call('boot', {}, { silent: true }).then(b => { if (S.user && S.user.id === id) terapkanBoot(b); }).catch(() => {});
     return S.boot;
   }
-  const b = await API.call('boot', {});
+  const b = (S.boot && API.segar('boot', {}, 5000)) || await API.call('boot', {}, { silent: !!diam });   // sudah ikut dikirim bersama penyimpanan → tidak menunggu lagi
   terapkanBoot(b);
   return b;
 }
@@ -807,16 +889,18 @@ function terapkanBoot(b) {
   if (!S.periodeId || !b.periode.some(p => p.id === S.periodeId)) S.periodeId = b.periodeAktif;
   if (berubah && $('.side')) Shell.menu();
   Shell.konteks();
-  if (!terapkanBoot.hangat) { terapkanBoot.hangat = true; setTimeout(hangatkan, 1500); }
+  if (terapkanBoot.hangat !== S.user.id) { terapkanBoot.hangat = S.user.id; setTimeout(hangatkan, 1500); }
 }
 /** Setelah masuk: ambil data halaman yang paling sering dibuka dalam SATU permintaan batch,
  *  sehingga kunjungan pertama ke menu tersebut pun langsung tampil. */
 function hangatkan() {
-  if (!S.boot || !S.token || S.isOrtu || document.visibilityState === 'hidden') return;
+  const net = navigator.connection || {};
+  if (!S.boot || !S.token || S.isOrtu || document.visibilityState === 'hidden' || net.saveData || /2g/.test(net.effectiveType || '')) return;
   try {
-    if (B.mrSaya().length) { mrAktif(); Prefetch.untuk('/nilai'); }
-    if (B.rombelWali().length && (B.isWali() || S.peran('operator'))) { rombelAktif(); Prefetch.untuk('/kelas'); Prefetch.untuk('/rapor'); }
-    Prefetch.untuk('/beranda');
+    if (B.mrSaya().length) mrAktif();
+    if (B.rombelWali().length && (B.isWali() || S.peran('operator'))) rombelAktif();
+    Shell.menuBawah().forEach(m => Prefetch.untuk(m[0]));   // v1.18.0: 4 menu tersering tiap peran
+    if (B.isWali()) Prefetch.untuk('/kokurikuler');
   } catch (e) { /* pemanasan boleh gagal diam-diam */ }
 }
 function setPeriode(id) {
@@ -824,6 +908,23 @@ function setPeriode(id) {
   LS.set('rk:periode:' + S.user.id, id);
   Shell.konteks();
   render();
+}
+
+/** v1.18.0: masuk + isi beranda dalam satu perjalanan (server lama: progres diambil seperti biasa). */
+const SAAT_MASUK = () => ({ sesudah: [{ action: 'progres', data: {} }] });
+async function setelahMasuk(r, opsi) {
+  S.periodeId = LS.get('rk:periode:' + r.user.id);
+  if (!r.boot) return muatBoot(true);
+  API.cacheSet('boot', {}, r.boot); terapkanBoot(r.boot);
+  const h = (opsi.hasil || [])[0];
+  if (h && h.success && h.data.periode_id === S.periodeId) API.cacheSet('progres', { periode_id: S.periodeId }, h.data);
+}
+/** Gambar ulang isi yang memuat kotak pencarian tanpa memutus ketikan pengguna. */
+function jagaKetikan(kotak, gambar) {
+  const a = document.activeElement, cari = a && a.matches('[data-cari]') && kotak.contains(a) ? { v: a.value, p: a.selectionStart } : null;
+  gambar();
+  const b = cari && $('[data-cari]', kotak);
+  if (b) { b.value = cari.v; b.focus({ preventScroll: true }); try { b.setSelectionRange(cari.p, cari.p); } catch (e) { /* jenis input tanpa kursor */ } }
 }
 
 /* ---------- Helper data dari boot ---------- */
@@ -911,6 +1012,7 @@ const Shell = (() => {
           <span class="sp"></span>
           <span class="savechip" data-save title="Status simpan otomatis"><span class="dot"></span><span class="lbl-t" data-save-t>Siap</span></span>
           <span class="badge warn" data-u-demo hidden title="Masuk lewat mode demo (data contoh)">Demo</span>
+          <button class="pasang-atas" type="button" data-pasang aria-label="Pasang aplikasi" title="Pasang aplikasi di perangkat ini">${ic('install_mobile')}<span class="hide-m" aria-hidden="true">Pasang aplikasi</span></button>
           <button class="userbtn" data-user aria-label="Menu akun"><span class="u-txt"><div class="u-n" data-u-n></div><div class="u-r" data-u-r></div></span><span class="av" data-u-av></span></button>
         </header>
         <aside class="side" id="menu-utama" aria-label="Menu utama"></aside>
@@ -955,8 +1057,6 @@ const Shell = (() => {
     if (bn) mount(bn, html`${menuBawah().map(([href, ikon, label]) => html`<a href="#${href}" data-nav="${href}">${ic(ikon)}<span>${label}</span></a>`)}
       <button type="button" data-menu aria-label="Semua menu" aria-expanded="false" aria-controls="menu-utama">${ic('menu')}<span>Menu</span></button>`);
     aktif(R.cur && (R.cur.menu || hashInfo().path));
-    // prefetch saat kursor mendekati menu (navigasi terasa instan)
-    $$('a.nav', side).forEach(a => a.addEventListener('pointerenter', () => Prefetch.untuk(a.dataset.nav), { once: true }));
   }
   function aktif(path) {
     $$('.side a.nav, .bottomnav a').forEach(a => { const on = a.dataset.nav === path; a.classList.toggle('on', on); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
@@ -1015,7 +1115,7 @@ const Shell = (() => {
     }
     if (a === 'segar') {
       if (!await Jaga.izin()) return;
-      Object.keys(localStorage).filter(k => k.startsWith('rk:c:')).forEach(k => LS.del(k)); await muatBoot(true); toast('Data diperbarui dari server.', 'ok'); render();
+      API.bersih(); await muatBoot(true); toast('Data diperbarui dari server.', 'ok'); render();
     }
     if (a === 'sandi') {
       await modal({ judul: 'Ganti Kata Sandi', isi: html`<div class="col">
@@ -1026,7 +1126,7 @@ const Shell = (() => {
           const f = nilaiForm(bg); const r = await API.call('gantiSandi', f); simpanSesi(r.token, S.user); toast('Kata sandi diganti.', 'ok'); } }] });
     }
   }
-  return { pastikan, lepas, menu, aktif, konteks, gantiSandi: wajib => aksiAkun('sandi', wajib) };
+  return { pastikan, lepas, menu, menuBawah, aktif, konteks, gantiSandi: wajib => aksiAkun('sandi', wajib) };
 })();
 
 /* ---------- Prefetch data halaman saat menu disentuh ---------- */
@@ -1041,8 +1141,27 @@ const Prefetch = {
     if (path === '/kokurikuler' && rb) API.prefetch('kokurikuler', { rombel_id: rb, periode_id: pid });
     if (path === '/rapor' && rb) API.prefetch('leger', { rombel_id: rb, periode_id: pid, jenis: 'SAS' });
     if (['/beranda', '/persetujuan', '/monitoring', '/kunci'].includes(path)) API.prefetch('progres', { periode_id: pid });
+    if (path === '/persetujuan') Review.siapkan();
+    const lain = { '/siswa': ['daftarSiswa', {}], '/audit': ['auditLog', { limit: 200 }], '/kontak': ['crmDaftar', {}], '/pesan': ['pesanInfo', {}], '/superadmin': ['saInfo', {}],
+      '/tampilan-rapor': ['aturRapor', {}], '/data-koku': ['dataKoku', { periode_id: pid }], '/koku-kelompok': ['kokuKelompok', { periode_id: pid, kelompok_id: S.ctx.kelKoku || '' }] }[path];
+    if (lain) API.prefetch(lain[0], lain[1]);
   }
 };
+/* v1.18.0: niat pengguna → ambil datanya sebelum halaman dibuka. Berlaku untuk semua tautan menu (samping, bawah, kartu beranda).
+   Jari/keyboard: langsung. Tetikus: setelah berhenti 80 ms, agar kursor yang hanya lewat tidak memanggil server. */
+(() => {
+  let jeda = 0, terakhir = null;
+  const jalur = e => { const a = e.target.closest && e.target.closest('a[href^="#/"]'); return a ? a.getAttribute('href').slice(1).split('?')[0] : null; };
+  const siapkan = path => { if (S.token && !S.isOrtu) try { Prefetch.untuk(path); } catch (e) { /* tidak boleh mengganggu klik */ } };
+  ['pointerdown', 'focusin'].forEach(ev => document.addEventListener(ev, e => { const x = jalur(e); if (x) siapkan(x); }, { passive: true }));
+  document.addEventListener('pointerover', e => {
+    if (e.pointerType !== 'mouse') return;
+    const x = jalur(e);
+    if (x === terakhir) return;
+    terakhir = x; clearTimeout(jeda);
+    if (x) jeda = setTimeout(() => siapkan(x), 80);
+  }, { passive: true });
+})();
 
 /* ---------- Pemilih konteks (rombel / mapel) yang dipakai banyak halaman ---------- */
 function pilihanMr(daftar, terpilih) {

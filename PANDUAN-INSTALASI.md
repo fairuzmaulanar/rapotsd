@@ -161,7 +161,7 @@ Tunggu 1–2 menit → muncul `Your site is live at https://USERNAME.github.io/r
 
 ### B7. Buka dan pasang aplikasi
 - Buka alamat situs → klik **Masuk Guru / Staf** → masuk dengan akun operator dari langkah A3.
-- Di HP (Chrome/Edge), muncul tombol **Pasang aplikasi** di pojok kiri bawah, atau menu ⋮ → **Tambahkan ke Layar Utama**.
+- Setelah masuk, ketuk tombol **Pasang aplikasi** di header (di HP berupa ikon di sebelah kiri foto profil). Di Android dan komputer muncul jendela pasang dari browser. Di iPhone muncul panduan: **Bagikan → Tambahkan ke Layar Utama**. Tombolnya hilang setelah aplikasi terpasang.
 
 ---
 
@@ -189,11 +189,12 @@ Tunggu 1–2 menit → muncul `Your site is live at https://USERNAME.github.io/r
 ## BAGIAN D — Memperbarui aplikasi
 
 ### D1. Backend
-1. Lihat file mana yang berubah. Untuk memperbarui ke 1.17.0:
+1. Lihat file mana yang berubah. Untuk memperbarui ke 1.18.0:
 
    | Versi server Anda | File di `backend/` yang diganti |
    |---|---|
-   | 1.16.0 | `Inti.gs`, `Kode.gs`, `Master.gs` |
+   | 1.17.0 | `Inti.gs`, `Kode.gs`, `Db.gs` |
+   | 1.16.0 | `Inti.gs`, `Kode.gs`, `Db.gs`, `Master.gs` |
    | Sebelum 1.16.0, atau tidak yakin | Semua 16 file dan `appsscript.json`, lalu jalankan `setupAppEnvironment` |
 
    Versi server yang terpasang terlihat di `URL-ANDA/exec?action=ping`, pada bagian `"v"`.
@@ -458,7 +459,7 @@ Menu baru untuk operator: **Administrasi → Tampilan Rapor**, berisi tiga tab d
 
 ## BAGIAN O — Lupa kata sandi (versi 1.17.0)
 
-Fitur ini memerlukan kode server terbaru: ganti isi `Inti.gs`, `Kode.gs`, dan `Master.gs` (lihat **BAGIAN D1**), lalu
+Fitur ini memerlukan kode server terbaru: ganti file yang disebut di **BAGIAN D1**, lalu
 **Terapkan → Kelola deployment → Edit → Versi baru → Terapkan**. `setupAppEnvironment` tidak perlu dijalankan lagi.
 Selama server belum diperbarui, tombolnya tetap tampil tetapi pengguna diminta menghubungi operator secara langsung.
 

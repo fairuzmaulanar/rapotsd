@@ -6,7 +6,7 @@
      (data selalu segar; cache data diatur oleh js/core.js).
    - Naikkan VERSI setiap kali merilis perubahan frontend.
    ============================================================ */
-const VERSI = 'raporkilat-v1.17.1';
+const VERSI = 'raporkilat-v1.18.0';
 const RUNTIME = 'raporkilat-font-2';   // v1.17.0: nama baru → font ikon lama (±1,1 MB) dibuang dari perangkat
 const INTI = [
   './', './index.html', './manifest.json', './css/app.css',
