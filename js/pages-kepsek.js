@@ -4,6 +4,39 @@
    ============================================================ */
 'use strict';
 
+/* ---------- v1.18.0: data panel inspeksi (leger + rapor sekelas) ---------- */
+const Review = {
+  arg: (rid, jenis) => ({ rombel_id: rid, periode_id: S.periodeId, jenis }),
+  /** Salinan tersimpan, atau null. sahih = pasti masih sama dengan server: rapor yang sudah diajukan/disetujui/terkunci tidak bisa
+   *  diubah, jadi cukup cap waktu statusnya yang cocok. Rapor yang diajukan ulang tidak pernah memakai salinan lama. */
+  simpanan(rid, jenis, st) {
+    const a = API.cacheGet('leger', Review.arg(rid, jenis)), b = API.cacheGet('raporData', Review.arg(rid, jenis));
+    if (!a || !b) return null;
+    const s = (a.d.status || {})[jenis] || {}, kini = st || {};
+    const sama = ['status', 'diajukan_at', 'disetujui_at'].every(k => String(s[k] || '') === String(kini[k] || ''));
+    return { lg: a.d, rd: b.d, umur: Date.now() - Math.min(a.t, b.t), sahih: sama && b.t >= a.t && ['diajukan', 'disetujui', 'terkunci'].includes(kini.status) };
+  },
+  ambil(rid, jenis, diam) {
+    const o = { silent: !!diam, grup: 'review|' + rid };   // satu kelas = satu permintaan
+    return Promise.all([API.call('leger', Review.arg(rid, jenis), o), API.call('raporData', Review.arg(rid, jenis), o)]);
+  },
+  /** Ambil lebih dulu satu kelas bila belum ada salinan yang sahih. */
+  intip(rid, jenis, st) {
+    if (navigator.onLine === false) return;
+    const c = Review.simpanan(rid, jenis, st);
+    if (c && (c.sahih ? c.umur < 600000 : c.umur < 30000)) return;
+    Review.ambil(rid, jenis, true).then(([, rd]) => Cetak.siapkanGambar(rd)).catch(() => { /* akan dicoba lagi saat Review dibuka */ });
+  },
+  /** Kelas yang menunggu persetujuan hampir pasti dibuka kepala sekolah → siapkan 3 pertama di latar. */
+  siapkan(daftar) {
+    if (!S.peran('kepsek') || (navigator.connection || {}).saveData) return;
+    const jenis = S.ctx.jenisSetuju === 'STS' ? 'STS' : 'SAS', urut = B.rombelTA().map(r => r.id);
+    const st = daftar || (S.boot.status || []).filter(s => s.periode_id === S.periodeId && s.jenis === jenis);
+    st.filter(s => s.status === 'diajukan' && urut.includes(s.rombel_id)).sort((a, b) => urut.indexOf(a.rombel_id) - urut.indexOf(b.rombel_id))
+      .slice(0, 3).forEach(s => Review.intip(s.rombel_id, jenis, s));
+  }
+};
+
 route('/persetujuan', {
   judul: 'Review & Persetujuan Rapor', shell: true, auth: 'staf', peran: ['kepsek', 'operator'],
   async render(view, p) {
@@ -96,37 +129,51 @@ route('/persetujuan', {
       inspek = id; S.ctx.inspek = id; S.simpanCtx();
       if (sempit.matches) bukaJendela(prog.rombel.find(r => r.id === id)); else gambar();
     };
+    /** v1.18.0: salinan tersimpan tampil seketika, lalu dicocokkan dengan server di latar. Kelas yang menunggu persetujuan
+     *  hanya memakai salinan yang sahih, supaya keputusan tidak pernah diambil dari isi sebelum perbaikan. */
     const isiDetail = async (dt, r) => {
-      const s = st(r);
+      const s = st(r), c = Review.simpanan(r.id, jenis, s), pakai = !!c && (c.sahih || s.status !== 'diajukan');
+      const hidup = () => p.alive() && dt.isConnected;   // false = panel sudah diganti rombel lain / jendela sudah ditutup
+      if (pakai) { gambarDetail(dt, r, c.lg, c.rd, !c.sahih); if (c.sahih && c.umur < 60000) return; }
       try {
-        const [lg, rd] = await Promise.all([API.call('leger', { rombel_id: r.id, periode_id: S.periodeId, jenis }), API.call('raporData', { rombel_id: r.id, periode_id: S.periodeId, jenis })]);
-        if (!p.alive() || !dt.isConnected) return;   // panel sudah diganti rombel lain / jendela sudah ditutup
-        const dist = {};
-        (S.boot.predikat || []).forEach(x => { dist[x.label] = 0; });
-        rd.rapor.forEach(x => x.mapel.forEach(m => { const pr = Hitung.predikat(m.na, S.boot.predikat); if (pr) dist[pr.label]++; }));
-        const totD = Object.values(dist).reduce((a, b) => a + b, 0) || 1;
-        const warna = ['var(--ok)', 'var(--primary)', '#f59e0b', 'var(--err)'];
-        const adaKoku = rd.rapor.some(x => x.kokurikuler.length), adaCat = rd.rapor.filter(x => x.catatan).length;
-        mount(dt, html`<div class="lbl">Checklist validasi akademik</div>
-          ${[[r.jumlah > 0, 'Kelengkapan peserta didik', r.jumlah + ' siswa terdaftar'], [lg.kelengkapan.persen >= 100, 'Nilai mapel lengkap', lg.kelengkapan.persen + '%' + (lg.kelengkapan.masalah.length ? ' · ' + lg.kelengkapan.masalah.length + ' catatan' : '')],
-             [adaKoku || jenis === 'STS', 'Kokurikuler 8 dimensi', adaKoku ? 'Terisi' : 'Belum ada kegiatan'], [adaCat === rd.rapor.length, 'Catatan wali kelas', adaCat + '/' + rd.rapor.length + ' siswa']]
-            .map(c => html`<div class="row card pad" style="box-shadow:none;background:var(--surface-2);padding:8px 10px">${ic(c[0] ? 'check_circle' : 'error', 'sm ' + (c[0] ? 'ok-t' : 'warn-t'))}<div class="grow"><div class="small bold">${c[1]}</div><div class="xs muted">${c[2]}</div></div></div>`)}
-          ${s.catatan ? html`<div class="alert ${s.status === 'revisi' ? 'err' : 'warn'} small">${ic('sticky_note_2', 'sm')}<span>${s.catatan}</span></div>` : ''}
-          <div><div class="lbl mb-8">Distribusi predikat seluruh mapel</div><div class="bar" style="height:10px">${Object.keys(dist).map((k, i) => html`<i style="width:${dist[k] / totD * 100}%;background:${warna[i] || '#94a3b8'};border-radius:0" title="${k}: ${dist[k]}"></i>`)}</div>
-            <div class="row wrap xs mt-8">${Object.keys(dist).map((k, i) => html`<span class="row gap-4"><span style="width:8px;height:8px;border-radius:2px;background:${warna[i] || '#94a3b8'}"></span>${k} ${dist[k]}</span>`)}</div></div>
-          <div><div class="row between"><div class="lbl">Uji petik rapor siswa</div><span class="xs muted">${rd.rapor.length} siswa</span></div>
-            <div class="col gap-4 mt-8">${sortBy(rd.rapor, x => -(x.rata || 0)).filter((x, i, a) => i < 2 || i === a.length - 1).map(x => html`<div class="row card" style="box-shadow:none;background:var(--surface-2);padding:6px 10px">
-              <span class="userbtn" style="padding:0;min-height:0"><span class="av" style="width:28px;height:28px;font-size:0.75rem">${initials(x.siswa.nama)}</span></span>
-              <div class="grow trunc small"><b>${x.siswa.nama}</b></div><b class="pri-t">${x.rata === null ? '–' : x.rata}</b>
-              <button class="btn icon sm ghost" data-lihat="${x.anggota_id}" title="Lihat lembar rapor">${ic('picture_as_pdf', 'sm')}</button></div>`)}</div></div>`);
-        dt.onclick = async e => {
-          const b = e.target.closest('[data-lihat]'); if (!b) return;
-          await Cetak.siapkanGambar(rd);   // v1.16.0: logo, TTD & stempel
-          const x = rd.rapor.find(y => y.anggota_id === b.dataset.lihat);
-          const opsi = Object.assign({}, OpsiCetak, { kertas: OpsiCetak.kertas || S.pengaturan.kertas || 'A4' });
-          modal({ judul: 'Pratinjau rapor — ' + x.siswa.nama, lebar: 'xwide', isi: html`<div class="paper-stage">${Cetak.lembar(rd, x, opsi)}</div>`, onBuka: bg => Cetak.gambarQR(bg) });
-        };
-      } catch (e) { if (p.alive()) mount(dt, html`<div class="alert err">${ic('error')}<span>${e.message}</span></div>`); }
+        const [lg, rd] = await Review.ambil(r.id, jenis, pakai);
+        if (!hidup()) return;
+        if (!pakai || JSON.stringify([c.lg, c.rd]) !== JSON.stringify([lg, rd])) gambarDetail(dt, r, lg, rd);
+        else { const k = $('[data-cek]', dt); if (k) k.remove(); }
+      } catch (e) {
+        if (!hidup()) return;
+        const k = $('[data-cek]', dt);
+        if (!pakai) mount(dt, html`<div class="alert err">${ic('error')}<span>${e.message}</span></div>`);
+        else if (k) k.textContent = 'Data terakhir yang tersimpan. Pembaruan gagal: ' + e.message;
+      }
+    };
+    const gambarDetail = (dt, r, lg, rd, dicek) => {
+      const s = st(r), dist = {};
+      (S.boot.predikat || []).forEach(x => { dist[x.label] = 0; });
+      rd.rapor.forEach(x => x.mapel.forEach(m => { const pr = Hitung.predikat(m.na, S.boot.predikat); if (pr) dist[pr.label]++; }));
+      const totD = Object.values(dist).reduce((a, b) => a + b, 0) || 1;
+      const warna = ['var(--ok)', 'var(--primary)', '#f59e0b', 'var(--err)'];
+      const adaKoku = rd.rapor.some(x => x.kokurikuler.length), adaCat = rd.rapor.filter(x => x.catatan).length;
+      mount(dt, html`${dicek ? html`<div class="xs muted" data-cek role="status">Data terakhir. Memeriksa pembaruan…</div>` : ''}<div class="lbl">Checklist validasi akademik</div>
+        ${[[r.jumlah > 0, 'Kelengkapan peserta didik', r.jumlah + ' siswa terdaftar'], [lg.kelengkapan.persen >= 100, 'Nilai mapel lengkap', lg.kelengkapan.persen + '%' + (lg.kelengkapan.masalah.length ? ' · ' + lg.kelengkapan.masalah.length + ' catatan' : '')],
+           [adaKoku || jenis === 'STS', 'Kokurikuler 8 dimensi', adaKoku ? 'Terisi' : 'Belum ada kegiatan'], [adaCat === rd.rapor.length, 'Catatan wali kelas', adaCat + '/' + rd.rapor.length + ' siswa']]
+          .map(c => html`<div class="row card pad" style="box-shadow:none;background:var(--surface-2);padding:8px 10px">${ic(c[0] ? 'check_circle' : 'error', 'sm ' + (c[0] ? 'ok-t' : 'warn-t'))}<div class="grow"><div class="small bold">${c[1]}</div><div class="xs muted">${c[2]}</div></div></div>`)}
+        ${s.catatan ? html`<div class="alert ${s.status === 'revisi' ? 'err' : 'warn'} small">${ic('sticky_note_2', 'sm')}<span>${s.catatan}</span></div>` : ''}
+        <div><div class="lbl mb-8">Distribusi predikat seluruh mapel</div><div class="bar" style="height:10px">${Object.keys(dist).map((k, i) => html`<i style="width:${dist[k] / totD * 100}%;background:${warna[i] || '#94a3b8'};border-radius:0" title="${k}: ${dist[k]}"></i>`)}</div>
+          <div class="row wrap xs mt-8">${Object.keys(dist).map((k, i) => html`<span class="row gap-4"><span style="width:8px;height:8px;border-radius:2px;background:${warna[i] || '#94a3b8'}"></span>${k} ${dist[k]}</span>`)}</div></div>
+        <div><div class="row between"><div class="lbl">Uji petik rapor siswa</div><span class="xs muted">${rd.rapor.length} siswa</span></div>
+          <div class="col gap-4 mt-8">${sortBy(rd.rapor, x => -(x.rata || 0)).filter((x, i, a) => i < 2 || i === a.length - 1).map(x => html`<div class="row card" style="box-shadow:none;background:var(--surface-2);padding:6px 10px">
+            <span class="userbtn" style="padding:0;min-height:0"><span class="av" style="width:28px;height:28px;font-size:0.75rem">${initials(x.siswa.nama)}</span></span>
+            <div class="grow trunc small"><b>${x.siswa.nama}</b></div><b class="pri-t">${x.rata === null ? '–' : x.rata}</b>
+            <button class="btn icon sm ghost" data-lihat="${x.anggota_id}" title="Lihat lembar rapor">${ic('picture_as_pdf', 'sm')}</button></div>`)}</div></div>`);
+      dt.onclick = async e => {
+        const b = e.target.closest('[data-lihat]'); if (!b) return;
+        await Cetak.siapkanGambar(rd);   // v1.16.0: logo, TTD & stempel
+        const x = rd.rapor.find(y => y.anggota_id === b.dataset.lihat);
+        const opsi = Object.assign({}, OpsiCetak, { kertas: OpsiCetak.kertas || S.pengaturan.kertas || 'A4' });
+        modal({ judul: 'Pratinjau rapor — ' + x.siswa.nama, lebar: 'xwide', isi: html`<div class="paper-stage">${Cetak.lembar(rd, x, opsi)}</div>`, onBuka: bg => Cetak.gambarQR(bg) });
+      };
+      Cetak.siapkanGambar(rd);   // logo, TTD & stempel disiapkan selagi panel dibaca → pratinjau langsung tampil
     };
     const setujui = async ids => {
       const nama = ids.map(id => 'Kelas ' + prog.rombel.find(r => r.id === id).nama).join(', ');
@@ -139,8 +186,9 @@ route('/persetujuan', {
       if (!v) return;
       tutupJendela();
       const ok = v.filter(x => x.ok).length, gagal = v.filter(x => !x.ok);
+      ubahStatus(v.filter(x => x.ok).map(x => x.rombel_id), { status: 'disetujui', disetujui_at: new Date().toISOString(), disetujui_by: S.user.nama, catatan: '' });
       toast(ok + ' rombel disetujui.' + (gagal.length ? ' ' + gagal.map(g => g.pesan).join(' ') : ''), gagal.length ? 'warn' : 'ok', 'Persetujuan tersimpan');
-      pilih.clear(); await segarkan();
+      pilih.clear(); gambar(); segarkan();
     };
     const kembalikan = async r => {
       const tag = ['Deskripsi tidak sesuai TP', 'Nilai belum lengkap', 'Anomali nilai ekstrem', 'Absensi belum diisi', 'Catatan wali kelas kurang jelas', 'Kokurikuler belum diisi'];
@@ -150,14 +198,20 @@ route('/persetujuan', {
         <div class="field"><label>Instruksi perbaikan</label><textarea class="textarea" name="catatan" rows="4" placeholder="Mis. Lengkapi SAS PJOK 2 siswa dan perbaiki deskripsi Matematika."></textarea></div></div>`,
         onBuka: bg => $$('[data-tag]', bg).forEach(b => b.onclick = () => { const t = $('[name=catatan]', bg); t.value = (t.value ? t.value + '; ' : '') + b.textContent; t.focus(); }),
         aksi: [{ label: 'Batal', kelas: 'ghost', nilai: null }, { label: 'Kirim catatan & buka edit', kelas: 'danger', ikon: 'send', onClick: bg => API.call('kembalikanRapor', { rombel_id: r.id, periode_id: S.periodeId, jenis, catatan: nilaiForm(bg).catatan }) }] });
-      if (v) { tutupJendela(); toast('Rapor dikembalikan ke wali kelas.', 'ok'); await segarkan(); }
+      if (v) { tutupJendela(); ubahStatus([r.id], { status: 'revisi', catatan: v.catatan || '' }); toast('Rapor dikembalikan ke wali kelas.', 'ok'); gambar(); segarkan(); }
     };
-    const segarkan = async () => {
-      API.invalidate('progres'); API.invalidate('leger'); API.invalidate('raporData');
-      prog = await API.call('progres', { periode_id: S.periodeId });
-      muatBoot(true).catch(() => {});
-      if (p.alive()) gambar();
+    /** v1.18.0: server sudah menerima keputusan → daftar & angka di menu langsung berubah, tanpa menunggu muat ulang. */
+    const ubahStatus = (ids, isian) => {
+      prog.rombel.filter(r => ids.includes(r.id)).forEach(r => { r.status[jenis] = Object.assign({}, r.status[jenis], isian); });
+      (S.boot.status || []).filter(x => ids.includes(x.rombel_id) && x.periode_id === S.periodeId && x.jenis === jenis).forEach(x => { x.status = isian.status; });
+      Shell.menu();
     };
+    /** Cocokkan dengan server di latar (satu permintaan: progres + boot). */
+    const segarkan = () => {
+      muatBoot(true, true).catch(() => {});
+      return API.call('progres', { periode_id: S.periodeId }, { silent: true }).then(terima).catch(() => { /* daftar sudah benar; dicoba lagi saat halaman dibuka */ });
+    };
+    const terima = d => { if (!p.alive()) return; prog = d; d.rombel.forEach(r => { if (st(r).status !== 'diajukan') pilih.delete(r.id); }); jagaKetikan(isi, gambar); Review.siapkan(d.rombel.map(r => Object.assign({ rombel_id: r.id }, st(r)))); };
     isi.addEventListener('click', e => {
       const f = e.target.closest('[data-filter] button'); if (f) { filter = f.dataset.v; gambar(); return; }
       const ins = e.target.closest('[data-inspek]'); if (ins) return inspeksi(ins.dataset.inspek);
@@ -172,7 +226,11 @@ route('/persetujuan', {
       if (e.target.dataset.fase !== undefined) { fase = e.target.value; gambar(); }
     });
     isi.addEventListener('input', debounce(e => { if (e.target.dataset.cari !== undefined) { cari = e.target.value.toLowerCase().trim(); gambar(); const c = $('[data-cari]', view); c.focus(); c.setSelectionRange(c.value.length, c.value.length); } }, 250));
-    await API.swr('progres', { periode_id: S.periodeId }, d => { if (!p.alive()) return; prog = d; gambar(); }, { ttl: 8000 });
+    // jari/kursor mendekati Review → datanya mulai diambil sebelum tombolnya selesai ditekan
+    const niat = e => { const tr = e.target.closest('tr[data-rid]'), r = tr && prog && prog.rombel.find(x => x.id === tr.dataset.rid); if (r) Review.intip(r.id, jenis, st(r)); };
+    isi.addEventListener('pointerdown', niat, { passive: true });
+    isi.addEventListener('pointerover', debounce(e => { if (e.pointerType === 'mouse' && e.target.isConnected) niat(e); }, 120), { passive: true });
+    await API.swr('progres', { periode_id: S.periodeId }, terima, { ttl: 8000 });
   }
 });
 
@@ -223,7 +281,8 @@ route('/audit', {
           <td class="small">${r.entitas}<div class="xs muted mono">${r.kunci}</div></td><td class="xs muted" style="max-width:380px;word-break:break-word">${r.detail}</td></tr>`)}</tbody></table></div>
         ${!t.length ? kosong('history', 'Belum ada catatan', '') : ''}`);
     };
-    const muat = async n => { rows = await API.call('auditLog', { limit: n }); if (p.alive()) gambar(); };
+    let batas = 200;
+    const muat = n => { batas = n; return API.swr('auditLog', { limit: n }, d => { if (!p.alive() || batas !== n) return; rows = d; gambar(); }, { ttl: 15000, ketat: true }); };
     $('[data-cari]', view).oninput = debounce(e => { q = e.target.value.toLowerCase(); gambar(); }, 200);
     $('[data-limit]', view).onchange = e => muat(+e.target.value);
     await muat(200);

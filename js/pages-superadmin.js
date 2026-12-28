@@ -45,10 +45,9 @@ route('/masuk-superadmin', {
       if (!d.email.trim() || !d.password) return galatForm(f, 'Email dan kata sandi wajib diisi.', [!d.email.trim() && em, !d.password && pw]);
       btn.classList.add('busy');
       try {
-        const r = await API.call('loginSuperadmin', { email: d.email.trim(), password: d.password });
+        const o = SAAT_MASUK(), r = await API.call('loginSuperadmin', { email: d.email.trim(), password: d.password }, o);
         simpanSesi(r.token, r.user, true);   // sesi superadmin selalu "perangkat bersama": hilang saat browser ditutup
-        S.periodeId = LS.get('rk:periode:' + r.user.id);
-        if (r.boot) terapkanBoot(r.boot); else await muatBoot(true);
+        await setelahMasuk(r, o);
         go('/superadmin');
         if (r.wajibGanti) setTimeout(() => { toast('Ganti sandi awal superadmin sekarang.', 'warn'); Shell.gantiSandi(true); }, 400);
       } catch (ex) { galatForm(f, ex.message, [pw]); }
@@ -64,7 +63,10 @@ route('/superadmin', {
     if (!p.alive()) return;
     mount(view, html`${kepalaHalaman('Superadmin', 'Pengaturan Global & WhatsApp', 'Berlaku untuk seluruh sekolah. Token & aturan disimpan di Script Properties, bukan di spreadsheet atau GitHub.')}<div data-isi>${skeleton(5)}</div>`);
     const isi = $('[data-isi]', view);
-    let info = await API.call('saInfo', {});
+    // salinan terakhir tampil dulu; versi server menggantikannya kecuali formulir sudah disentuh
+    let disentuh = false;
+    ['input', 'click'].forEach(ev => isi.addEventListener(ev, () => { disentuh = true; }));
+    let info = await API.ambil('saInfo', {}, { ttl: 30000, ketat: true }, x => { if (p.alive() && !disentuh) { info = x; gambar(); } });
     if (!p.alive()) return;
     const gambar = () => {
       const a = info, m = a.matriks, ant = a.antrian || {};

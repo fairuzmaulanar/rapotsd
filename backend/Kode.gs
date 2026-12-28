@@ -179,20 +179,10 @@ function jalankan_(body) {
       if (!user) throw Gagal('Sesi berakhir. Silakan masuk lagi.', 'SESI');
       var calls = (body.data && body.data.calls) || [];
       if (calls.length > 12) throw Gagal('Terlalu banyak panggilan dalam satu batch.', 'BATCH');
-      var hasil = calls.map(function (c) {
-        try {
-          var r = routes_()[c.action];
-          if (!r || r.w || !r.fn || r.roles === 'pub') throw Gagal('Aksi batch tidak diizinkan: ' + c.action, 'BATCH');
-          cekPeran_(user, r.roles);
-          return ok_(r.fn(c.data || {}, user));
-        } catch (err) {
-          if (err && err.code) return fail_(err.message, err.code);
-          return fail_(galatServer_(err, 'batch:' + c.action, body.token), 'SERVER');
-        }
-      });
-      res = ok_(hasil);
+      res = ok_(calls.map(function (c) { return bacaSatu_(c, user, body.token); }));
     } else {
       res = dispatch_(body);
+      if (body.sesudah && body.sesudah.length) res.sesudah = bacaSesudah_(body, res);
     }
   } catch (err) {
     if (err && err.code) {
@@ -208,6 +198,35 @@ function jalankan_(body) {
   res.ms = Date.now() - t0;
   res.v = APP_VERSION;
   return keluar_(res);
+}
+
+/** Satu aksi BACA di dalam batch/sesudah: hak akses tetap diperiksa, aksi tulis & publik ditolak, galatnya tidak menggagalkan yang lain. */
+function bacaSatu_(c, user, token) {
+  c = c || {};
+  try {
+    var r = routes_()[c.action];
+    if (!r || r.w || !r.fn || r.roles === 'pub') throw Gagal('Aksi batch tidak diizinkan: ' + c.action, 'BATCH');
+    cekPeran_(user, r.roles);
+    return ok_(r.fn(c.data || {}, user));
+  } catch (err) {
+    if (err && err.code) return fail_(err.message, err.code);
+    return fail_(galatServer_(err, 'batch:' + c.action, token), 'SERVER');
+  }
+}
+
+/**
+ * v1.18.0: bacaan yang pasti dibutuhkan setelah masuk/menyimpan dijawab dalam perjalanan yang sama
+ * (satu perjalanan ke Apps Script ±2 detik). Dikerjakan di luar kunci simpan; paling banyak 4 bacaan.
+ * Aksinya sendiri sudah berhasil, jadi kegagalan membaca tidak pernah mengubah jawabannya.
+ */
+function bacaSesudah_(body, res) {
+  try {
+    var masuk = /^login/.test(body.action);
+    var token = masuk ? (res.data && res.data.token) : body.token;
+    var user = sesiDari_(token);
+    if (!user) return [];
+    return [].slice.call(body.sesudah, 0, 4).map(function (c) { return bacaSatu_(c, user, token); });
+  } catch (err) { console.warn('sesudah: ' + err.message); return []; }
 }
 
 /**

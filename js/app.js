@@ -49,22 +49,39 @@ const Pasang = (() => {
   const adaInstall = typeof Navigator !== 'undefined' && 'install' in Navigator.prototype;
   const sudahTerpasang = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
   const btn = () => $('#btnPasang');
+  /** v1.18.0: tombol di header selalu ada selama aplikasi belum terpasang; pil melayang hanya di halaman tanpa header. */
+  const tandai = () => document.documentElement.classList.toggle('terpasang', sudahTerpasang() || !!LS.get('rk:terpasang'));
   const tampil = v => { const b = btn(); if (b) b.hidden = !v || !!LS.get('rk:pasang-tutup') || sudahTerpasang(); };
-  window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); prompt = e; tampil(true); });
-  window.addEventListener('appinstalled', () => { prompt = null; tampil(false); toast('Aplikasi terpasang di perangkat Anda.', 'ok'); });
+  window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); prompt = e; LS.del('rk:terpasang'); tandai(); tampil(true); });
+  window.addEventListener('appinstalled', () => { prompt = null; LS.set('rk:terpasang', 1); tandai(); tampil(false); toast('Aplikasi terpasang di perangkat Anda.', 'ok'); });
+  tandai();
   if (adaInstall) tampil(true);   // skrip defer: #btnPasang sudah ada di DOM
-  document.addEventListener('click', async e => {
-    if (e.target.closest('#btnPasang [data-tutup]')) { LS.set('rk:pasang-tutup', 1); tampil(false); return; }
-    if (!e.target.closest('#btnPasang [data-pasang]')) return;
+
+  /** Peramban tanpa jendela pasang otomatis (iPhone/iPad, Firefox, peramban di dalam WhatsApp) → tunjukkan langkahnya. */
+  function panduan() {
+    const ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+    const dalamApp = /FBAN|FBAV|Instagram|Line\/|; wv\)/.test(ua);
+    const langkah = dalamApp ? ['Buka menu di pojok kanan atas, lalu pilih "Buka di ' + (ios ? 'Safari' : 'Chrome') + '".', 'Setelah terbuka, masuk lagi dan ketuk tombol Pasang aplikasi.']
+      : ios ? ['Ketuk tombol Bagikan (kotak dengan panah ke atas) di Safari.', 'Gulir ke bawah, pilih "Tambahkan ke Layar Utama".', 'Ketuk "Tambah". Ikon aplikasi muncul di layar utama.']
+      : /Android/.test(ua) ? ['Ketuk menu titik tiga di pojok kanan atas peramban.', 'Pilih "Instal aplikasi" atau "Tambahkan ke layar utama".', 'Ketuk "Instal". Ikon aplikasi muncul di layar utama.']
+      : ['Buka situs ini di Chrome atau Edge.', 'Klik ikon pasang di ujung kanan kotak alamat, atau buka menu peramban dan pilih pasang aplikasi.', 'Klik "Instal". Aplikasi terbuka di jendela sendiri.'];
+    modal({ judul: 'Pasang aplikasi', isi: html`<div class="col gap-12"><ol class="langkah-pasang">${langkah.map(x => html`<li>${x}</li>`)}</ol>
+      <p class="small muted" style="margin:0">Jika ikon aplikasi sudah ada di perangkat ini, buka saja dari ikon tersebut.</p></div>`,
+      aksi: [{ label: 'Mengerti', kelas: 'primary', nilai: null }] });
+  }
+  async function mulai() {
     if (adaInstall) {
       try { await navigator.install(); tampil(false); return; }   // dipanggil langsung di klik (butuh aktivasi pengguna)
-      catch (ex) { if (ex && ex.name === 'AbortError') return; if (!prompt) { toast('Gunakan menu browser → "Pasang aplikasi" / "Tambahkan ke layar utama".', 'info'); return; } }
+      catch (ex) { if (ex && ex.name === 'AbortError') return; }
     }
-    if (!prompt) return;
+    if (!prompt) return panduan();
     const p = prompt; prompt = null; tampil(false);
     p.prompt();
-    const r = await p.userChoice;
-    if (r.outcome !== 'accepted') tampil(false);
+    await p.userChoice;
+  }
+  document.addEventListener('click', e => {
+    if (e.target.closest('#btnPasang [data-tutup]')) { LS.set('rk:pasang-tutup', 1); tampil(false); return; }
+    if (e.target.closest('[data-pasang]')) mulai();
   });
   return { bisa: () => !!prompt || adaInstall };
 })();

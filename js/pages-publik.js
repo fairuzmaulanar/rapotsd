@@ -93,13 +93,12 @@ async function masukDemo(k, btn) {
   btn.classList.add('busy');
   $$('[data-demo]').forEach(b => { b.disabled = true; });
   try {
-    const r = await API.call('loginDemo', { k });
+    const o = k === 'ortu' ? {} : SAAT_MASUK(), r = await API.call('loginDemo', { k }, o);
     const cb = $('[data-bersama]');
     if (cb) LS.set('rk:perangkat-bersama', cb.checked);
     simpanSesi(r.token, r.user, k !== 'ortu' && !!(cb && cb.checked));
     if (k === 'ortu') return go('/portal');
-    S.periodeId = LS.get('rk:periode:' + r.user.id);
-    if (r.boot) terapkanBoot(r.boot); else await muatBoot(true);
+    await setelahMasuk(r, o);
     Simpan.pulihkan();
     go('/beranda');
     toast('Anda masuk sebagai ' + r.user.nama + ' (mode demo).', 'info');
@@ -260,12 +259,11 @@ route('/masuk', {
       btn.classList.add('busy');
       const lambat = setTimeout(() => toast('Menghubungkan ke server sekolah… pertama kali bisa sampai 10 detik.', 'info'), 3000);
       try {
-        const r = await API.call('login', { email: d.email.trim(), password: d.password });
+        const o = SAAT_MASUK(), r = await API.call('login', { email: d.email.trim(), password: d.password }, o);
         const bersama = !!($('[data-bersama]', f) || {}).checked;
         LS.set('rk:perangkat-bersama', bersama);
         simpanSesi(r.token, r.user, bersama);
-        S.periodeId = LS.get('rk:periode:' + r.user.id);
-        if (r.boot) terapkanBoot(r.boot); else await muatBoot(true);
+        await setelahMasuk(r, o);
         Simpan.pulihkan();
         go('/beranda');
         // P1.4: sandi awal dari operator wajib diganti

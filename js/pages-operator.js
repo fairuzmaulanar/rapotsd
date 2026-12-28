@@ -469,8 +469,8 @@ route('/rombel', {
           <div class="toolbar" style="border-top:1px solid var(--line)">${belum.length ? html`<select class="select" style="max-width:260px" data-tambah-mapel><option value="">+ Tambah mapel ke rombel…</option>${belum.map(mp => html`<option value="${mp.id}">${mp.nama}</option>`)}</select>` : ''}
             <span class="grow"></span><span class="small muted" data-ket>Ubah lalu simpan</span><button class="btn primary" data-simpan-mr>${ic('save', 'sm')}Simpan pengampu</button></div>`);
       } else {
-        const d = await API.call('rombelDetail', { rombel_id: rb.id });
-        if (!p.alive()) return;
+        await API.swr('rombelDetail', { rombel_id: rb.id }, d => {
+        if (!p.alive() || !ti.isConnected || tab !== 'anggota') return;   // sudah pindah kelas/tab
         mount(ti, html`<div class="toolbar"><span class="small muted">${d.anggota.length} siswa · nomor absen otomatis urut nama</span><span class="grow"></span><button class="btn primary sm" data-atur>${ic('group_add', 'sm')}Atur anggota</button></div>
           <div class="tbl-wrap"><table class="tbl kartu-hp"><thead><tr><th class="c">No</th><th>Nama</th><th>NISN</th><th class="c">L/P</th><th>Agama</th></tr></thead>
           <tbody>${d.anggota.map(a => html`<tr><td class="c">${a.no_absen}</td><td><b>${a.nama}</b></td><td class="mono small">${a.nisn || '–'}</td><td class="c">${a.jk}</td><td class="small">${a.agama}</td></tr>`)}</tbody></table></div>
@@ -485,6 +485,7 @@ route('/rombel', {
             aksi: [{ label: 'Batal', kelas: 'ghost', nilai: null }, { label: 'Simpan anggota', kelas: 'primary', onClick: bg => API.call('setAnggota', { rombel_id: rb.id, siswa_ids: $$('input[type=checkbox]:checked', bg).map(c => c.value) }) }] });
           if (v) { toast('Anggota disimpan.', 'ok'); API.invalidate('daftarSiswa'); await segarkanBoot(); detail(); daftar(); }
         };
+        }, { ttl: 5000, ketat: true });
       }
     };
     view.addEventListener('click', async e => {
@@ -647,7 +648,7 @@ route('/kunci', {
           <td class="right">${s.status === 'disetujui' ? html`<button class="btn sm ghost" data-kunci="${r.id}">${ic('lock', 'sm')}Kunci</button>` : ''}
             ${['disetujui', 'terkunci', 'diajukan'].includes(s.status) ? html`<button class="btn sm ghost" data-buka="${r.id}" style="color:var(--err)">${ic('lock_open', 'sm')}Buka</button>` : ''}</td></tr>`; })}</tbody></table></div></div>`);
     };
-    const muat = async () => { API.invalidate('progres'); d = await API.call('progres', { periode_id: S.periodeId }); if (p.alive()) gambar(); };
+    const muat = () => API.swr('progres', { periode_id: S.periodeId }, x => { if (!p.alive()) return; d = x; gambar(); }, { ttl: 5000, ketat: true });
     view.addEventListener('click', async e => {
       const k = e.target.closest('[data-kunci],[data-kunci-semua]');
       if (k) {

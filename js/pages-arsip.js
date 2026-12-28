@@ -244,14 +244,16 @@ route('/buku-induk', {
       try {
         let arg;
         if (pilih === '~') {
-          const ds = await API.call('daftarSiswa', {});
+          const ds = API.segar('daftarSiswa', {}, 30000) || await API.call('daftarSiswa', {});
           const ids = ds.filter(s => (s.status || 'aktif') !== 'aktif').sort((a, b) => String(b.tgl_mutasi).localeCompare(String(a.tgl_mutasi))).slice(0, 40).map(s => s.id);
           if (!ids.length) { data = { siswa: [] }; gambar(); return; }
           arg = { siswa_ids: ids };
         } else arg = { rombel_id: pilih };
-        const d = await API.call('bukuInduk', arg, { timeout: 90000 });
-        if (!p.alive()) return;
-        data = d; await Cetak.siapkanGambar(d.sekolah); gambar();   // v1.16.0: logo unggahan di kop
+        const diminta = pilih;
+        await API.swr('bukuInduk', arg, async d => {
+          if (!p.alive() || pilih !== diminta) return;
+          data = d; await Cetak.siapkanGambar(d.sekolah); gambar();   // v1.16.0: logo unggahan di kop
+        }, { ttl: 60000, ketat: true, timeout: 90000 });
       } catch (e) { if (p.alive()) mount(stage, kosong('error', 'Buku induk gagal dimuat', e.message)); }
     };
     view.addEventListener('change', e => {

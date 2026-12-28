@@ -57,7 +57,7 @@ route('/data-koku', {
       <div data-isi>${skeleton(5)}</div>`);
     const isi = $('[data-isi]', view), seg = $('[data-tabkoku]', view);
     Tab.pasang(seg, isi, tab, { kunci: 'koku', label: 'Data kokurikuler' });
-    const muat = async () => { dk = await API.call('dataKoku', { periode_id: S.periodeId }); if (p.alive()) gambar(); };
+    const muat = () => API.swr('dataKoku', { periode_id: S.periodeId }, d => { if (!p.alive()) return; dk = d; gambar(); }, { ttl: 5000, ketat: true });
     const segarTema = async () => { await muatBoot(true); await muat(); };
 
     const gambarTema = () => html`<div class="card"><div class="card-h"><div><h3>${ic('category')}Daftar tema</h3><div class="small muted">Tema dipilih saat membuat kegiatan. Tema nonaktif tidak muncul di pilihan, kegiatan lama tetap aman.</div></div>
@@ -229,7 +229,7 @@ route('/koku-kelompok', {
     const kirim = (keg, a, d, v) => {
       if (d === '_catatan') { if (v) keg.catatan[a] = v; else delete keg.catatan[a]; }
       else { keg.nilai[a] = keg.nilai[a] || {}; if (v) keg.nilai[a][d] = v; else delete keg.nilai[a][d]; }
-      Simpan.tambah('koku|' + keg.id, 'simpanNilaiKoku', { kegiatan_id: keg.id }, [[a + '|' + d, { a, d, v }]], { onError: () => muat() });
+      Simpan.tambah('koku|' + keg.id, 'simpanNilaiKoku', { kegiatan_id: keg.id }, [[a + '|' + d, { a, d, v }]], { onError: () => { API.invalidate('kokuKelompok'); muat(); } });
     };
     const narasi = () => {
       const el = $('[data-narasi]', isi); if (!el || !kk.kelompok) return;
@@ -274,7 +274,8 @@ route('/koku-kelompok', {
       narasi();
     });
     const muat = async () => {
-      try { kk = await API.call('kokuKelompok', arg()); }
+      // isian langsung diubah di objek ini, jadi salinan < 30 detik (mis. diambil lebih dulu saat menu disentuh) sudah memuat isian terakhir
+      try { kk = API.segar('kokuKelompok', arg(), 30000) || await API.call('kokuKelompok', arg()); }
       catch (ex) { if (p.alive()) mount(isi, html`<div class="alert err">${ic('error')}<div>${ex.message}</div></div>`); return; }
       if (!p.alive()) return;
       if (kk.kelompok) Simpan.pending('koku|' + kk.kelompok.kegiatan.id).forEach(c => {

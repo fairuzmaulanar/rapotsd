@@ -26,7 +26,7 @@ route('/pesan', {
     if (!p.alive()) return;
     mount(view, html`${kepalaHalaman('Komunikasi', 'Pesan & Blast WhatsApp', 'Kirim pengumuman ke banyak orang tua sekaligus. Pesan dikirim bertahap agar nomor sekolah aman dari blokir WhatsApp.')}<div data-isi>${skeleton(4)}</div>`);
     const isi = $('[data-isi]', view);
-    const info = await API.call('pesanInfo', {});
+    const info = await API.ambil('pesanInfo', {}, { ttl: 60000 }, x => Object.assign(info, x));   // pembaruan tidak menggambar ulang, agar pesan yang sedang ditulis aman
     if (!p.alive()) return;
     if (!info.blast) { mount(isi, kosong('block', 'Kirim pesan massal dimatikan', 'Superadmin sekolah mematikan fitur blast untuk peran Anda. Anda tetap bisa melihat kontak orang tua di menu Kontak.', html`<a class="btn primary" href="#/kontak">${ic('contacts', 'sm')}Buka Kontak</a>`)); return; }
     let tab = S.ctx.tabPesan || 'tulis';
@@ -155,9 +155,13 @@ route('/pesan', {
     /* ---------- Riwayat blast ---------- */
     async function riwayat() {
       mount(panel(), skeleton(3));
-      let daftar;
-      try { daftar = await API.call('daftarBlast', {}); } catch (ex) { if (p.alive()) mount(panel(), kosong('error', 'Gagal memuat riwayat', ex.message)); return; }
+      let ada = false;
+      try { await API.swr('daftarBlast', {}, d => { ada = true; gambarRiwayat(d); }, { ttl: 3000, ketat: true }); }
+      catch (ex) { if (!ada && p.alive() && tab === 'riwayat') mount(panel(), kosong('error', 'Gagal memuat riwayat', ex.message)); }
+    }
+    function gambarRiwayat(daftar) {
       if (!p.alive() || tab !== 'riwayat') return;
+      clearTimeout(timer);
       if (!daftar.length) { mount(panel(), kosong('campaign', 'Belum ada blast', 'Pesan massal yang Anda kirim akan tampil di sini beserta jumlah terkirim.')); return; }
       mount(panel(), html`<div class="row between wrap gap-8 mb-12"><span class="small muted">${daftar.length} blast terakhir${S.peran('operator') || S.peran('kepsek') ? ' (semua pengirim)' : ''}</span>
         <button class="btn sm ghost" type="button" data-muat>${ic('refresh', 'sm')}Muat ulang</button></div>
@@ -168,7 +172,7 @@ route('/pesan', {
             ${Number(b.gagal) ? html`<div class="xs err-t">${b.gagal} gagal dikirim</div>` : ''}
             <details class="small"><summary>Isi pesan</summary><div class="wa-bubble mt-8">${b.pesan}</div></details>
             ${b.bisaHenti ? html`<div><button class="btn sm ghost" type="button" data-henti="${b.id}">${ic('stop_circle', 'sm')}Hentikan</button></div>` : ''}</div>`; })}</div>`);
-      $('[data-muat]', panel()).onclick = () => riwayat();
+      $('[data-muat]', panel()).onclick = () => { API.invalidate('daftarBlast'); riwayat(); };
       panel().onclick = async e => {
         const h = e.target.closest('[data-henti]');
         if (!h) return;
@@ -181,9 +185,14 @@ route('/pesan', {
     /* ---------- Antrean ---------- */
     async function antrean(status = '') {
       mount(panel(), skeleton(3));
-      let r;
-      try { r = await API.call('riwayatPesan', { status }); } catch (ex) { if (p.alive()) mount(panel(), kosong('error', 'Gagal memuat antrean', ex.message)); return; }
-      if (!p.alive() || tab !== 'antrean') return;
+      statusAntrean = status;
+      let ada = false;
+      try { await API.swr('riwayatPesan', { status }, d => { ada = true; gambarAntrean(d, status); }, { ttl: 3000, ketat: true }); }
+      catch (ex) { if (!ada && p.alive() && tab === 'antrean') mount(panel(), kosong('error', 'Gagal memuat antrean', ex.message)); }
+    }
+    let statusAntrean = '';
+    function gambarAntrean(r, status) {
+      if (!p.alive() || tab !== 'antrean' || status !== statusAntrean) return;
       const h = r.hitung || {};
       mount(panel(), html`<div class="row wrap gap-8 mb-12" data-st>${['', 'Antri', 'Terkirim', 'Gagal', 'Batal', 'Demo'].map(s => html`<button type="button" class="btn sm ${status === s ? 'primary' : 'ghost'}" data-v="${s}">${s || 'Semua'}${s && h[s] ? ' (' + h[s] + ')' : ''}</button>`)}
         <span class="grow"></span>${S.peran('operator') && !info.demo ? html`<button class="btn sm ghost" type="button" data-proses>${ic('bolt', 'sm')}Proses sekarang</button>` : ''}</div>
@@ -217,8 +226,8 @@ route('/kontak', {
     const isi = $('[data-isi]', view);
     let data = null, cari = '', segmen = '', saring = 'semua', batas = 100;
     async function muat() {
-      try { data = await API.call('crmDaftar', {}); } catch (ex) { if (p.alive()) mount(isi, kosong('error', 'Gagal memuat kontak', ex.message)); return; }
-      if (p.alive()) gambar();
+      try { await API.swr('crmDaftar', {}, d => { if (!p.alive()) return; data = d; jagaKetikan(isi, gambar); }, { ttl: 15000, ketat: true }); }
+      catch (ex) { if (p.alive() && !data) mount(isi, kosong('error', 'Gagal memuat kontak', ex.message)); else if (p.alive()) toast(ex.message, 'err'); }
     }
     const cocok = k => (!cari || (k.nama + ' ' + k.info + ' ' + k.no_wa + ' ' + k.email + ' ' + k.tag).toLowerCase().includes(cari)) && (!segmen || k.segmen === segmen)
       && (saring === 'semua' || (saring === 'terdaftar' && k.status_wa === 'Terdaftar') || (saring === 'tidak' && k.status_wa === 'Tidak Terdaftar')
